@@ -1,0 +1,50 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Client {
+  id             String   @id @default(cuid())
+  name           String   @unique
+  amcStartDate   DateTime?
+  amcEndDate     DateTime?
+  totalHours     Float    @default(0)
+  status         String   @default("ACTIVE") // ACTIVE, EXPIRED, INACTIVE
+  contactEmail   String?
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  tasks          Task[]
+}
+
+model Task {
+  id            String   @id @default(cuid())
+  clientId      String
+  client        Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  date          DateTime
+  description   String
+  durationMins  Int      @default(45)
+  source        String   @default("MANUAL") // MANUAL, SMART_PASTE, DOC_SYNC, AUTO_MAINTENANCE
+  monthKey      String?  // e.g. "2026-12" for deduplicating monthly auto-maintenance
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([clientId, date])
+  @@index([date])
+}
+
+model AppSettings {
+  id                String   @id @default("default")
+  googleSheetUrl    String   @default("https://docs.google.com/spreadsheets/d/1f3IaKA_YWMmb-s9odPX-nd4Tcdtj72qmZYemqXBUKz4/edit?pli=1&gid=259177022#gid=259177022")
+  googleDocUrl      String   @default("https://docs.google.com/document/d/1wRYMtYx9ijhAIftOJ59ooLXMX9ydYK0TIlbghLBT9gU/edit?tab=t.0")
+  defaultTaskMins   Int      @default(45)
+  alertEmail        String   @default("")
+  alertWindowDays   Int      @default(5)
+  lastSheetSyncAt   DateTime?
+  lastMaintenanceAt DateTime?
+  updatedAt         DateTime @updatedAt
+}

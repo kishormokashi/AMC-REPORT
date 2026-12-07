@@ -1,0 +1,15 @@
+{
+  "/_global-error/page": "app/_global-error/page.js",
+  "/_not-found/page": "app/_not-found/page.js",
+  "/api/alerts/config/route": "app/api/alerts/config/route.js",
+  "/api/alerts/run/route": "app/api/alerts/run/route.js",
+  "/api/auth/route": "app/api/auth/route.js",
+  "/api/clients/route": "app/api/clients/route.js",
+  "/api/maintenance/route": "app/api/maintenance/route.js",
+  "/api/notes-sync/route": "app/api/notes-sync/route.js",
+  "/api/sync-clients/route": "app/api/sync-clients/route.js",
+  "/api/tasks/[id]/route": "app/api/tasks/[id]/route.js",
+  "/api/tasks/route": "app/api/tasks/route.js",
+  "/page": "app/page.js",
+  "/robots.txt/route": "app/robots.txt/route.js"
+}

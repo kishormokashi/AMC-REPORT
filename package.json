@@ -1,0 +1,48 @@
+{
+  "name": "amc-hours-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AMC Hours Tracking and Reporting app with local Google Drive proxy support.",
+  "main": "server.js",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "db:push": "prisma db push"
+  },
+  "dependencies": {
+    "@prisma/client": "^7.10.1",
+    "@supabase/supabase-js": "^2.120.0",
+    "google-auth-library": "^11.3.4",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
+    "lucide-react": "^1.87.0",
+    "next": "^16.5.0",
+    "nodemailer": "^8.0.4",
+    "pdf-parse": "^2.4.5",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "xlsx": "^0.18.5"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/amcikf/AMC-Client-Vista.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/amcikf/AMC-Client-Vista/issues"
+  },
+  "homepage": "https://github.com/amcikf/AMC-Client-Vista#readme",
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "postcss": "^8.5.34",
+    "prisma": "^8.0.0-rc.36",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2"
+  }
+}

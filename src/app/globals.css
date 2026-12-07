@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+@layer base {
+  html {
+    font-size: 15px;
+  }
+  body {
+    background-color: #f8fafc;
+    color: #1e293b;
+    font-weight: 400;
+    -webkit-font-smoothing: antialiased;
+  }
+}

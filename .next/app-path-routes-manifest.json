@@ -1,0 +1,15 @@
+{
+  "/_global-error/page": "/_global-error",
+  "/_not-found/page": "/_not-found",
+  "/api/alerts/config/route": "/api/alerts/config",
+  "/api/alerts/run/route": "/api/alerts/run",
+  "/api/auth/route": "/api/auth",
+  "/api/clients/route": "/api/clients",
+  "/api/maintenance/route": "/api/maintenance",
+  "/api/notes-sync/route": "/api/notes-sync",
+  "/api/sync-clients/route": "/api/sync-clients",
+  "/api/tasks/[id]/route": "/api/tasks/[id]",
+  "/api/tasks/route": "/api/tasks",
+  "/page": "/",
+  "/robots.txt/route": "/robots.txt"
+}

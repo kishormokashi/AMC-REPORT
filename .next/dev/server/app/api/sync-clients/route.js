@@ -1,0 +1,11 @@
+var R=require("../../../chunks/[turbopack]_runtime.js")("server/app/api/sync-clients/route.js")
+R.c("server/chunks/[root-of-the-server]__1uvp5tpl0-3yv._.js")
+R.c("server/chunks/node_modules_next_01ts4z6r0q1k0._.js")
+R.c("server/chunks/node_modules_xlsx_xlsx_mjs_0p9s6i4mz3_ia._.js")
+R.c("server/chunks/node_modules_google-auth-library_0fgb-ogrl2ob9._.js")
+R.c("server/chunks/node_modules_@supabase_auth-js_dist_module_1lsn2k-hn21b1._.js")
+R.c("server/chunks/node_modules_1bznwh2un8sg8._.js")
+R.c("server/chunks/[root-of-the-server]__1q5f-jxowya5h._.js")
+R.c("server/chunks/_next-internal_server_app_api_sync-clients_route_actions_mjs_0k--n4ywd82hy._.js")
+R.m("[project]/node_modules/next/dist/esm/build/templates/app-route.js { INNER_APP_ROUTE => \"[project]/src/app/api/sync-clients/route.ts [app-route] (ecmascript)\" } [app-route] (ecmascript)")
+module.exports=R.m("[project]/node_modules/next/dist/esm/build/templates/app-route.js { INNER_APP_ROUTE => \"[project]/src/app/api/sync-clients/route.ts [app-route] (ecmascript)\" } [app-route] (ecmascript)").exports
