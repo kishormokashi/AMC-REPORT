@@ -1405,13 +1405,22 @@ export default function DashboardPage() {
                             <Copy className="h-3.5 w-3.5" />
                           </button>
                           {isAdmin && (
-                            <button
-                              onClick={() => handleDeleteTask(t.id)}
-                              className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                              title="Delete task"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
+                            <>
+                              <button
+                                onClick={() => handleOpenEditTask(t)}
+                                className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-teal-700"
+                                title="Edit task"
+                              >
+                                <Edit3 className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteTask(t.id)}
+                                className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                title="Delete task"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </>
                           )}
                         </div>
                       </td>
@@ -1476,6 +1485,31 @@ export default function DashboardPage() {
                   <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
                   Excel
                 </button>
+                {isAdmin && (
+                  <button
+                    onClick={async () => {
+                      const to = window.prompt(
+                        "Enter recipient email for this report summary:",
+                        selectedClientForView.contactEmail || ""
+                      );
+                      if (!to) return;
+                      const res = await fetch("/api/reports/email", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          to,
+                          clientName: selectedClientForView.name,
+                          summary: `Total AMC Hours: ${selectedClientForView.totalHours} hrs\nConsumed Hours: ${selectedClientForView.usedHours} hrs\nPending Hours: ${selectedClientForView.remainingHours} hrs\nTotal Tasks Logged: ${clientModalTasks.length}`,
+                        }),
+                      });
+                      const data = await res.json();
+                      showToast(res.ok ? "ok" : "err", data.message || data.error || "Done");
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-medium text-teal-800 hover:bg-teal-100"
+                  >
+                    Email Report
+                  </button>
+                )}
                 <button
                   onClick={() => setSelectedClientForView(null)}
                   className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50"

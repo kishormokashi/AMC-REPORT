@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 
 export const ADMIN_COOKIE_NAME = "amc_admin_session";
 
@@ -26,6 +26,14 @@ export function verifyAdminToken(token: string | undefined): boolean {
 }
 
 export async function isAdminRequest(): Promise<boolean> {
+  const hdrs = await headers();
+  const authHeader = hdrs.get("authorization");
+  if (
+    process.env.CRON_SECRET &&
+    authHeader === `Bearer ${process.env.CRON_SECRET}`
+  ) {
+    return true;
+  }
   const cookieStore = await cookies();
   const token = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
   return verifyAdminToken(token);
