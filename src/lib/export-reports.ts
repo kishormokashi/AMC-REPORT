@@ -21,7 +21,7 @@ export interface ReportTask {
   source: string;
 }
 
-export function exportClientReportPDF(
+export async function exportClientReportPDF(
   client: ReportClient,
   tasks: ReportTask[],
   periodLabel: string
@@ -32,6 +32,23 @@ export function exportClientReportPDF(
   // Top Branded Header Banner
   doc.setFillColor(15, 118, 110);
   doc.rect(0, 0, pageWidth, 28, "F");
+
+  try {
+    const res = await fetch("/IKF.png");
+    if (res.ok) {
+      const blob = await res.blob();
+      const dataUrl = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(String(reader.result || ""));
+        reader.readAsDataURL(blob);
+      });
+      if (dataUrl) {
+        doc.addImage(dataUrl, "PNG", pageWidth - 36, 5, 22, 18);
+      }
+    }
+  } catch {
+    // Skip logo if unavailable
+  }
 
   doc.setFontSize(16);
   doc.setTextColor(255, 255, 255);
