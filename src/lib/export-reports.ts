@@ -29,33 +29,53 @@ export async function exportClientReportPDF(
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
 
-  // Top Branded Header Banner
-  doc.setFillColor(15, 118, 110);
+  // Top Branded Header Banner (#0e0057)
+  doc.setFillColor(14, 0, 87);
   doc.rect(0, 0, pageWidth, 28, "F");
 
   try {
-    const res = await fetch("/IKF.png");
-    if (res.ok) {
-      const blob = await res.blob();
-      const dataUrl = await new Promise<string>((resolve) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(String(reader.result || ""));
-        reader.readAsDataURL(blob);
+    const svgRes = await fetch("/ikf-white-logo.svg");
+    if (svgRes.ok) {
+      const svgText = await svgRes.text();
+      const svgBlob = new Blob([svgText], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(svgBlob);
+      const pngDataUrl = await new Promise<string>((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          canvas.width = 240;
+          canvas.height = 120;
+          const ctx = canvas.getContext("2d");
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, 240, 120);
+            resolve(canvas.toDataURL("image/png"));
+          } else {
+            resolve("");
+          }
+          URL.revokeObjectURL(url);
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          resolve("");
+        };
+        img.src = url;
       });
-      if (dataUrl) {
-        doc.addImage(dataUrl, "PNG", pageWidth - 36, 5, 22, 18);
+      if (pngDataUrl) {
+        doc.addImage(pngDataUrl, "PNG", pageWidth - 44, 5, 30, 15);
       }
     }
   } catch {
     // Skip logo if unavailable
   }
 
-  doc.setFontSize(16);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(17);
   doc.setTextColor(255, 255, 255);
   doc.text("AMC Timesheet Report", 14, 13);
 
+  doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
-  doc.setTextColor(204, 251, 241);
+  doc.setTextColor(224, 231, 255);
   doc.text(`Client: ${client.name}   •   Period: ${periodLabel}`, 14, 21);
 
   // 3 Summary KPI Cards
@@ -111,7 +131,7 @@ export async function exportClientReportPDF(
       2: { cellWidth: 24 },
       3: { cellWidth: 22 },
     },
-    headStyles: { fillColor: [15, 118, 110], textColor: 255, fontStyle: "normal" },
+    headStyles: { fillColor: [14, 0, 87], textColor: 255, fontStyle: "bold" },
     alternateRowStyles: { fillColor: [248, 250, 252] },
     didDrawPage: (data) => {
       const pageCount = doc.getNumberOfPages();
