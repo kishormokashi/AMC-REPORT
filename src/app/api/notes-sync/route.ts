@@ -48,18 +48,23 @@ export async function POST(req: Request) {
       return NextResponse.json({ addedCount: 0, updatedCount: 0, message: "Draft saved." });
     }
 
-    // 2. Fetch existing tasks to deduplicate (Smart Diff)
-    const { data: existingTasks, error: eErr } = await supabase
-      .from("tasks")
-      .select("id, client_id, date, description, duration_mins");
-
-    if (eErr) throw eErr;
-
+    // 2. Fetch ALL existing tasks (paginated) to deduplicate (Smart Diff)
     const existingMap = new Map<string, { id: string; duration_mins: number }>();
-    for (const t of existingTasks || []) {
-      const d = String(t.date || "").slice(0, 10);
-      const key = `${t.client_id}|${d}|${String(t.description || "").trim().toLowerCase()}`;
-      existingMap.set(key, { id: t.id, duration_mins: t.duration_mins });
+    let from = 0;
+    while (true) {
+      const { data: batch, error: eErr } = await supabase
+        .from("tasks")
+        .select("id, client_id, date, description, duration_mins")
+        .range(from, from + 999);
+      if (eErr) throw eErr;
+      if (!batch || batch.length === 0) break;
+      for (const t of batch) {
+        const d = String(t.date || "").slice(0, 10);
+        const key = `${t.client_id}|${d}|${String(t.description || "").trim().toLowerCase()}`;
+        existingMap.set(key, { id: t.id, duration_mins: t.duration_mins });
+      }
+      if (batch.length < 1000) break;
+      from += 1000;
     }
 
     const toInsert: {
@@ -71,6 +76,7 @@ export async function POST(req: Request) {
     }[] = [];
 
     let updatedCount = 0;
+    let skippedCount = 0;
 
     for (const item of validItems) {
       const dateStr = item.date ? String(item.date).slice(0, 10) : new Date().toISOString().slice(0, 10);
@@ -94,6 +100,8 @@ export async function POST(req: Request) {
           .update({ duration_mins: mins, updated_at: new Date().toISOString() })
           .eq("id", found.id);
         updatedCount++;
+      } else {
+        skippedCount++;
       }
     }
 
@@ -105,7 +113,8 @@ export async function POST(req: Request) {
     return NextResponse.json({
       addedCount: toInsert.length,
       updatedCount,
-      message: `Saved! ${toInsert.length} new task(s) added, ${updatedCount} updated.`,
+      skippedCount,
+      message: `Saved! ${toInsert.length} new task(s) added, ${updatedCount} updated, ${skippedCount} duplicate(s) skipped.`,
     });
   } catch (error) {
     console.error("POST /api/notes-sync error:", error);
