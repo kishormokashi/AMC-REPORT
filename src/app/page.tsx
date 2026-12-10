@@ -1356,8 +1356,8 @@ export default function DashboardPage() {
                 />
               </div>
             </div>
-            <div className="space-y-4">
-              {Object.values(
+            <div className="space-y-5">
+              {Object.entries(
                 tasks
                   .filter((t) => {
                     const q = taskSearch.trim().toLowerCase();
@@ -1367,101 +1367,114 @@ export default function DashboardPage() {
                       (t.client?.name || "").toLowerCase().includes(q)
                     );
                   })
-                  .reduce<
-                    Record<
-                      string,
-                      {
-                        dateLabel: string;
-                        clientName: string;
-                        clientId: string;
-                        items: TaskItem[];
+                  .reduce<Record<string, Record<string, { clientName: string; items: TaskItem[] }>>>(
+                    (acc, t) => {
+                      const dateLabel = formatDateShort(t.date);
+                      const clientName = t.client?.name || "Unknown";
+                      if (!acc[dateLabel]) acc[dateLabel] = {};
+                      if (!acc[dateLabel][t.clientId]) {
+                        acc[dateLabel][t.clientId] = { clientName, items: [] };
                       }
-                    >
-                  >((acc, t) => {
-                    const dateLabel = formatDateShort(t.date);
-                    const clientName = t.client?.name || "Unknown";
-                    const key = `${dateLabel}|${t.clientId}`;
-                    if (!acc[key]) {
-                      acc[key] = { dateLabel, clientName, clientId: t.clientId, items: [] };
-                    }
-                    acc[key].items.push(t);
-                    return acc;
-                  }, {})
-              ).map((group, gIdx, arr) => {
-                const totalMins = group.items.reduce((s, x) => s + x.durationMins, 0);
-                // Compute date index for alternating date-wise background
-                const uniqueDates = Array.from(new Set(arr.map((g) => g.dateLabel)));
-                const dateIdx = uniqueDates.indexOf(group.dateLabel);
+                      acc[dateLabel][t.clientId].items.push(t);
+                      return acc;
+                    },
+                    {}
+                  )
+              ).map(([dateLabel, clientsMap], dateIdx) => {
                 const isEvenDate = dateIdx % 2 === 0;
+                const clientGroups = Object.entries(clientsMap);
+                const dayTotalMins = clientGroups.reduce(
+                  (sum, [, g]) => sum + g.items.reduce((s, x) => s + x.durationMins, 0),
+                  0
+                );
+                const dayTaskCount = clientGroups.reduce((sum, [, g]) => sum + g.items.length, 0);
+
                 return (
                   <div
-                    key={`${group.dateLabel}-${group.clientId}`}
+                    key={dateLabel}
                     className={`rounded-xl border border-slate-200 ${
-                      isEvenDate ? "bg-white" : "bg-teal-50/35"
+                      isEvenDate ? "bg-white" : "bg-teal-50/30"
                     }`}
                   >
                     <div
-                      className={`flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5 text-xs ${
-                        isEvenDate ? "bg-slate-50" : "bg-teal-50/70"
+                      className={`flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 text-sm ${
+                        isEvenDate ? "bg-slate-50" : "bg-teal-50/80"
                       }`}
                     >
-                      <div className="flex items-center gap-3">
-                        <span className="inline-flex items-center gap-1 text-slate-500">
-                          <Calendar className="h-3.5 w-3.5" />
-                          {group.dateLabel}
-                        </span>
-                        <span className="font-medium text-teal-800">{group.clientName}</span>
-                      </div>
-                      <span className="rounded-full bg-white px-2.5 py-0.5 text-slate-600 shadow-2xs">
-                        {group.items.length} task(s) • {formatMinutesToHours(totalMins)} hrs
+                      <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
+                        <Calendar className="h-4 w-4 text-teal-700" />
+                        {dateLabel}
+                      </span>
+                      <span className="text-xs text-slate-600">
+                        {clientGroups.length} client(s) • {dayTaskCount} task(s) •{" "}
+                        {formatMinutesToHours(dayTotalMins)} hrs
                       </span>
                     </div>
-                    <div className="divide-y divide-slate-100">
-                      {group.items.map((t, idx) => (
-                        <div
-                          key={t.id}
-                          className="flex items-start justify-between gap-3 px-4 py-2.5 text-sm hover:bg-slate-50/50"
-                        >
-                          <div className="flex min-w-0 flex-1 gap-2.5 text-slate-700">
-                            <span className="shrink-0 font-medium text-slate-400">
-                              {idx + 1}.
+
+                    <div className="divide-y divide-slate-200">
+                      {clientGroups.map(([clientId, group]) => (
+                        <div key={clientId} className="p-4">
+                          <div className="mb-2 flex items-center justify-between">
+                            <span className="text-sm font-medium text-teal-800">
+                              {group.clientName}
                             </span>
-                            <span className="min-w-0 break-words whitespace-pre-line">
-                              {t.description}
+                            <span className="text-xs text-slate-500">
+                              {group.items.length} task(s) •{" "}
+                              {formatMinutesToHours(
+                                group.items.reduce((s, x) => s + x.durationMins, 0)
+                              )}{" "}
+                              hrs
                             </span>
                           </div>
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            <span className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
-                              {t.durationMins} min
-                            </span>
-                            <button
-                              onClick={() => {
-                                navigator.clipboard.writeText(t.description);
-                                showToast("ok", "Task copied to clipboard.");
-                              }}
-                              className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                              title="Copy task"
-                            >
-                              <Copy className="h-3.5 w-3.5" />
-                            </button>
-                            {isAdmin && (
-                              <>
-                                <button
-                                  onClick={() => handleOpenEditTask(t)}
-                                  className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-teal-700"
-                                  title="Edit task"
-                                >
-                                  <Edit3 className="h-3.5 w-3.5" />
-                                </button>
-                                <button
-                                  onClick={() => handleDeleteTask(t.id)}
-                                  className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                                  title="Delete task"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              </>
-                            )}
+                          <div className="space-y-2">
+                            {group.items.map((t, idx) => (
+                              <div
+                                key={t.id}
+                                className="flex items-start justify-between gap-3 rounded-lg bg-slate-50/70 px-3 py-2 text-sm"
+                              >
+                                <div className="flex min-w-0 flex-1 gap-2 text-slate-700">
+                                  <span className="shrink-0 font-medium text-slate-400">
+                                    {idx + 1}.
+                                  </span>
+                                  <span className="min-w-0 break-words whitespace-pre-line">
+                                    {t.description}
+                                  </span>
+                                </div>
+                                <div className="flex shrink-0 items-center gap-1.5">
+                                  <span className="rounded bg-white px-2 py-0.5 text-xs text-slate-600">
+                                    {t.durationMins} min
+                                  </span>
+                                  <button
+                                    onClick={() => {
+                                      navigator.clipboard.writeText(t.description);
+                                      showToast("ok", "Task copied to clipboard.");
+                                    }}
+                                    className="rounded p-1 text-slate-400 hover:bg-white hover:text-slate-700"
+                                    title="Copy task"
+                                  >
+                                    <Copy className="h-3.5 w-3.5" />
+                                  </button>
+                                  {isAdmin && (
+                                    <>
+                                      <button
+                                        onClick={() => handleOpenEditTask(t)}
+                                        className="rounded p-1 text-slate-400 hover:bg-white hover:text-teal-700"
+                                        title="Edit task"
+                                      >
+                                        <Edit3 className="h-3.5 w-3.5" />
+                                      </button>
+                                      <button
+                                        onClick={() => handleDeleteTask(t.id)}
+                                        className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                        title="Delete task"
+                                      >
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
                           </div>
                         </div>
                       ))}
