@@ -1387,14 +1387,24 @@ export default function DashboardPage() {
                     acc[key].items.push(t);
                     return acc;
                   }, {})
-              ).map((group) => {
+              ).map((group, gIdx, arr) => {
                 const totalMins = group.items.reduce((s, x) => s + x.durationMins, 0);
+                // Compute date index for alternating date-wise background
+                const uniqueDates = Array.from(new Set(arr.map((g) => g.dateLabel)));
+                const dateIdx = uniqueDates.indexOf(group.dateLabel);
+                const isEvenDate = dateIdx % 2 === 0;
                 return (
                   <div
                     key={`${group.dateLabel}-${group.clientId}`}
-                    className="rounded-xl border border-slate-200 bg-white"
+                    className={`rounded-xl border border-slate-200 ${
+                      isEvenDate ? "bg-white" : "bg-teal-50/35"
+                    }`}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-4 py-2.5 text-xs">
+                    <div
+                      className={`flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5 text-xs ${
+                        isEvenDate ? "bg-slate-50" : "bg-teal-50/70"
+                      }`}
+                    >
                       <div className="flex items-center gap-3">
                         <span className="inline-flex items-center gap-1 text-slate-500">
                           <Calendar className="h-3.5 w-3.5" />
