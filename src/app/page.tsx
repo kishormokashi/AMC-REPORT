@@ -1411,14 +1411,17 @@ export default function DashboardPage() {
                       </span>
                     </div>
 
-                    <div className="divide-y divide-slate-200">
+                    <div className="grid grid-cols-1 gap-4 p-4 lg:grid-cols-2">
                       {clientGroups.map(([clientId, group]) => (
-                        <div key={clientId} className="p-4">
-                          <div className="mb-2 flex items-center justify-between">
+                        <div
+                          key={clientId}
+                          className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs"
+                        >
+                          <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2">
                             <span className="text-sm font-medium text-teal-800">
                               {group.clientName}
                             </span>
-                            <span className="text-xs text-slate-500">
+                            <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs text-teal-800">
                               {group.items.length} task(s) •{" "}
                               {formatMinutesToHours(
                                 group.items.reduce((s, x) => s + x.durationMins, 0)
