@@ -62,6 +62,7 @@ export default function DashboardPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
+  const [showAlertsModal, setShowAlertsModal] = useState(false);
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [loggingIn, setLoggingIn] = useState(false);
@@ -702,15 +703,22 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-white p-4">
+                <button
+                  type="button"
+                  onClick={() => setShowAlertsModal(true)}
+                  className="w-full rounded-xl border border-amber-200 bg-white p-4 text-left transition hover:border-amber-300 hover:bg-amber-50/40"
+                >
                   <div className="flex items-center justify-between text-xs text-slate-500">
                     <span>Low Hours / Expired</span>
                     <AlertTriangle className="h-4 w-4 text-amber-500" />
                   </div>
-                  <div className="mt-2 text-2xl font-normal text-amber-700">
-                    {loading ? "-" : `${kpis.alerts} Clients`}
+                  <div className="mt-2 flex items-baseline justify-between">
+                    <span className="text-2xl font-normal text-amber-700">
+                      {loading ? "-" : `${kpis.alerts} Clients`}
+                    </span>
+                    <span className="text-xs text-amber-600 underline">View list</span>
                   </div>
-                </div>
+                </button>
               </section>
 
               <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -1725,6 +1733,72 @@ export default function DashboardPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Low Hours / Expired Clients Modal */}
+      {showAlertsModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="flex max-h-[85vh] w-full max-w-3xl flex-col rounded-xl border border-slate-200 bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+              <div>
+                <h3 className="text-base font-medium text-slate-800">
+                  Low Hours &amp; Expired AMC Clients
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Clients with &le; 3 remaining hours or expired AMC dates
+                </p>
+              </div>
+              <button
+                onClick={() => setShowAlertsModal(false)}
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-50"
+              >
+                Close
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-5">
+              <div className="divide-y divide-slate-100">
+                {clients
+                  .filter((c) => c.remainingHours <= 3 || c.status === "EXPIRED")
+                  .map((c) => (
+                    <div
+                      key={c.id}
+                      className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
+                    >
+                      <div>
+                        <button
+                          onClick={() => {
+                            setShowAlertsModal(false);
+                            handleOpenClientTasks(c);
+                          }}
+                          className="font-medium text-teal-700 hover:underline"
+                        >
+                          {c.name}
+                        </button>
+                        <div className="text-xs text-slate-500">
+                          AMC End: {c.amcEndDate ? formatDateShort(c.amcEndDate) : "—"} • Used:{" "}
+                          {c.usedHours} / {c.totalHours} hrs
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-medium text-slate-700">
+                          Pending: {c.remainingHours} hrs
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-xs ${
+                            c.status === "EXPIRED"
+                              ? "bg-rose-50 text-rose-700"
+                              : "bg-amber-50 text-amber-700"
+                          }`}
+                        >
+                          {c.status === "EXPIRED" ? "Expired" : "Low Hours"}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </div>
           </div>
         </div>
       )}
