@@ -169,7 +169,30 @@ export default function DashboardPage() {
 
   useEffect(() => {
     window.localStorage.setItem("amc.activeTab", activeTab);
+    if (typeof window !== "undefined") {
+      const targetHash = `#${activeTab}`;
+      if (window.location.hash !== targetHash) {
+        window.history.pushState({ tab: activeTab }, "", targetHash);
+      }
+    }
   }, [activeTab]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const hash = window.location.hash.replace("#", "") as ActiveTab;
+      if (["dashboard", "smart-tasks", "clients", "task-log"].includes(hash)) {
+        if (hash === "smart-tasks" && !isAdmin) {
+          setActiveTab("dashboard");
+        } else {
+          setActiveTab(hash);
+        }
+      } else {
+        setActiveTab("dashboard");
+      }
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [isAdmin]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -728,16 +751,29 @@ export default function DashboardPage() {
                     Jump directly to your daily workflow without scrolling.
                   </p>
                   <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <button
-                      onClick={() => setActiveTab("smart-tasks")}
-                      className="flex items-center gap-3 rounded-xl border border-teal-200 bg-teal-50/70 p-4 text-left transition hover:bg-teal-50"
-                    >
-                      <Sparkles className="h-5 w-5 text-teal-700" />
-                      <div>
-                        <div className="font-medium text-teal-900">Paste Today&apos;s Tasks</div>
-                        <div className="text-xs text-teal-700">Auto-detect client &amp; 45m time</div>
-                      </div>
-                    </button>
+                    {isAdmin ? (
+                      <button
+                        onClick={() => setActiveTab("smart-tasks")}
+                        className="flex items-center gap-3 rounded-xl border border-teal-200 bg-teal-50/70 p-4 text-left transition hover:bg-teal-50"
+                      >
+                        <Sparkles className="h-5 w-5 text-teal-700" />
+                        <div>
+                          <div className="font-medium text-teal-900">Paste Today&apos;s Tasks</div>
+                          <div className="text-xs text-teal-700">Auto-detect client &amp; 45m time</div>
+                        </div>
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => setActiveTab("task-log")}
+                        className="flex items-center gap-3 rounded-xl border border-teal-200 bg-teal-50/70 p-4 text-left transition hover:bg-teal-50"
+                      >
+                        <Clock className="h-5 w-5 text-teal-700" />
+                        <div>
+                          <div className="font-medium text-teal-900">Recent Task Log</div>
+                          <div className="text-xs text-teal-700">View date-wise client work</div>
+                        </div>
+                      </button>
+                    )}
 
                     <button
                       onClick={() => setActiveTab("clients")}
