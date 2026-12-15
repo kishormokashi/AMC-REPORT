@@ -1076,7 +1076,9 @@ export default function DashboardPage() {
                             <td className="px-3 py-2 text-slate-700">{item.description}</td>
                             <td className="whitespace-nowrap px-3 py-2">
                               <span className="rounded bg-slate-100 px-2 py-0.5 text-slate-700">
-                                {item.durationMins} min
+                                {item.durationMins >= 60
+                                  ? `${formatMinutesToHours(item.durationMins)} hrs`
+                                  : `${item.durationMins} min`}
                               </span>
                               {item.isDefaultDuration && (
                                 <span className="ml-1 text-[10px] text-slate-400">
@@ -1481,7 +1483,9 @@ export default function DashboardPage() {
                                 </div>
                                 <div className="flex shrink-0 items-center gap-1.5">
                                   <span className="rounded bg-white px-2 py-0.5 text-xs text-slate-600">
-                                    {t.durationMins} min
+                                    {t.durationMins >= 60
+                                      ? `${formatMinutesToHours(t.durationMins)} hrs`
+                                      : `${t.durationMins} min`}
                                   </span>
                                   <button
                                     onClick={() => {
@@ -1556,9 +1560,25 @@ export default function DashboardPage() {
                   {selectedClientForView.name} — Task History
                 </h3>
                 <p className="mt-0.5 text-sm text-slate-500">
-                  Total: {selectedClientForView.totalHours} hrs &nbsp;|&nbsp; Used:{" "}
-                  {selectedClientForView.usedHours} hrs &nbsp;|&nbsp; Pending:{" "}
-                  {selectedClientForView.remainingHours} hrs
+                  {(() => {
+                    const liveUsed =
+                      clientModalTasks.length > 0
+                        ? Number(
+                            (
+                              clientModalTasks.reduce((s, t) => s + t.durationMins, 0) / 60
+                            ).toFixed(2)
+                          )
+                        : selectedClientForView.usedHours;
+                    const livePending = Number(
+                      (selectedClientForView.totalHours - liveUsed).toFixed(2)
+                    );
+                    return (
+                      <>
+                        Total: {selectedClientForView.totalHours} hrs &nbsp;|&nbsp; Used:{" "}
+                        {liveUsed} hrs &nbsp;|&nbsp; Pending: {livePending} hrs
+                      </>
+                    );
+                  })()}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -1671,7 +1691,9 @@ export default function DashboardPage() {
                             </div>
                             <div className="flex shrink-0 items-center gap-2">
                               <span className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
-                                {t.durationMins} min
+                                {t.durationMins >= 60
+                                  ? `${formatMinutesToHours(t.durationMins)} hrs`
+                                  : `${t.durationMins} min`}
                               </span>
                               <button
                                 onClick={() => {
