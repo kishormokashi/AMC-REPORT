@@ -1,7 +1,7 @@
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
-import * as XLSX from "xlsx";
+import * as XLSX from "xlsx-js-style";
 import { formatDateShort, formatMinutesToHours } from "./date-utils";
+import { buildClientReportPDF } from "./report-pdf";
+import { showReport } from "./report-tab";
 
 export interface ReportClient {
   id: string;
@@ -21,171 +21,112 @@ export interface ReportTask {
   source: string;
 }
 
+/** The days a report covers, both included. */
+export interface ReportRange {
+  start: string;
+  end: string;
+  /** True when that is the whole AMC period rather than a part of it. */
+  isWholeAmc: boolean;
+}
+
+const fileName = (client: ReportClient, label: string, extension: string) =>
+  `${client.name.replace(/[^a-zA-Z0-9_-]/g, "_")}_Timesheet_${label.replace(/\s+/g, "_")}.${extension}`;
+
+/** Shows the report in `tab`, or downloads it when there is no tab. */
 export async function exportClientReportPDF(
   client: ReportClient,
   tasks: ReportTask[],
-  periodLabel: string
+  periodLabel: string,
+  range: ReportRange,
+  tab: Window | null
 ) {
-  const doc = new jsPDF();
-  const pageWidth = doc.internal.pageSize.getWidth();
+  const doc = await buildClientReportPDF(client, tasks, range);
+  const name = fileName(client, periodLabel, "pdf");
+  if (tab && !tab.closed) showReport(tab, doc.output("blob"), name);
+  else doc.save(name);
+}
 
-  // Top Branded Header Banner (IKF indigo #17008A)
-  doc.setFillColor(23, 0, 138);
-  doc.rect(0, 0, pageWidth, 28, "F");
+const THIN = { style: "thin", color: { rgb: "E1DEEF" } };
+const FONT = { name: "Sora", sz: 10, color: { rgb: "25242A" } };
+const HEAD = {
+  font: { ...FONT, bold: true, color: { rgb: "FFFFFF" } },
+  fill: { patternType: "solid", fgColor: { rgb: "17008A" } },
+  alignment: { vertical: "center", wrapText: true },
+};
 
-  try {
-    const svgRes = await fetch("/ikf-white-logo.svg");
-    if (svgRes.ok) {
-      const svgText = await svgRes.text();
-      const svgBlob = new Blob([svgText], { type: "image/svg+xml;charset=utf-8" });
-      const url = URL.createObjectURL(svgBlob);
-      const pngDataUrl = await new Promise<string>((resolve) => {
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement("canvas");
-          canvas.width = 240;
-          canvas.height = 120;
-          const ctx = canvas.getContext("2d");
-          if (ctx) {
-            ctx.drawImage(img, 0, 0, 240, 120);
-            resolve(canvas.toDataURL("image/png"));
-          } else {
-            resolve("");
-          }
-          URL.revokeObjectURL(url);
-        };
-        img.onerror = () => {
-          URL.revokeObjectURL(url);
-          resolve("");
-        };
-        img.src = url;
-      });
-      if (pngDataUrl) {
-        doc.addImage(pngDataUrl, "PNG", pageWidth - 44, 5, 30, 15);
-      }
+/** IKF colours for a sheet whose first row is the header: indigo header, thin lines, light bands. */
+function styleTable(sheet: XLSX.WorkSheet) {
+  const area = XLSX.utils.decode_range(sheet["!ref"] || "A1");
+  for (let r = area.s.r; r <= area.e.r; r++) {
+    for (let c = area.s.c; c <= area.e.c; c++) {
+      const ref = XLSX.utils.encode_cell({ r, c });
+      const cell = (sheet[ref] ??= { t: "s", v: "" });
+      cell.s =
+        r === 0
+          ? HEAD
+          : {
+              font: FONT,
+              alignment: { vertical: "top", wrapText: true },
+              border: { bottom: THIN },
+              ...(r % 2 === 0 ? { fill: { patternType: "solid", fgColor: { rgb: "F8F7FD" } } } : {}),
+            };
     }
-  } catch {
-    // Skip logo if unavailable
   }
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(17);
-  doc.setTextColor(255, 255, 255);
-  doc.text("AMC Timesheet Report", 14, 13);
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(10);
-  doc.setTextColor(224, 231, 255);
-  doc.text(`Client: ${client.name}   •   Period: ${periodLabel}`, 14, 21);
-
-  // 3 Summary KPI Cards
-  const periodMins = tasks.reduce((sum, t) => sum + t.durationMins, 0);
-  const cards = [
-    { label: "Total AMC Hours", value: `${client.totalHours} hrs` },
-    { label: "Used (This AMC Period)", value: `${client.usedHours} hrs` },
-    { label: "Pending Hours", value: `${client.remainingHours} hrs` },
-  ];
-
-  cards.forEach((card, i) => {
-    const x = 14 + i * 62;
-    doc.setFillColor(240, 239, 249);
-    doc.setDrawColor(226, 232, 240);
-    doc.roundedRect(x, 34, 58, 18, 2, 2, "FD");
-    doc.setFontSize(8);
-    doc.setTextColor(100, 116, 139);
-    doc.text(card.label, x + 4, 40);
-    doc.setFontSize(11);
-    doc.setTextColor(30, 41, 59);
-    doc.text(card.value, x + 4, 48);
-  });
-
-  doc.setFontSize(9);
-  doc.setTextColor(71, 85, 105);
-  doc.text(
-    `Tasks in Selected Period: ${tasks.length}   |   Hours in Selected Period: ${formatMinutesToHours(periodMins)} hrs`,
-    14,
-    60
-  );
-
-  autoTable(doc, {
-    startY: 65,
-    head: [["Date", "Task Description", "Time", "Hours"]],
-    body: [
-      ...tasks.map((t) => [
-        formatDateShort(t.date),
-        t.description,
-        t.durationMins >= 60 ? `${formatMinutesToHours(t.durationMins)} hrs` : `${t.durationMins} min`,
-        `${formatMinutesToHours(t.durationMins)} hrs`,
-      ]),
-      [
-        "",
-        "Total (Selected Period)",
-        `${formatMinutesToHours(periodMins)} hrs`,
-        `${formatMinutesToHours(periodMins)} hrs`,
-      ],
-    ],
-    styles: { fontSize: 9, cellPadding: 3, overflow: "linebreak" },
-    columnStyles: {
-      0: { cellWidth: 28 },
-      1: { cellWidth: 108 },
-      2: { cellWidth: 24 },
-      3: { cellWidth: 22 },
-    },
-    headStyles: { fillColor: [23, 0, 138], textColor: 255, fontStyle: "bold" },
-    alternateRowStyles: { fillColor: [248, 247, 253] },
-    didDrawPage: (data) => {
-      const pageCount = doc.getNumberOfPages();
-      doc.setFontSize(8);
-      doc.setTextColor(148, 163, 184);
-      doc.text(
-        `Generated on ${new Date().toLocaleDateString("en-IN")} • Page ${data.pageNumber} of ${pageCount}`,
-        14,
-        doc.internal.pageSize.height - 10
-      );
-    },
-  });
-
-  const safeName = client.name.replace(/[^a-zA-Z0-9_-]/g, "_");
-  doc.save(`${safeName}_Timesheet_${periodLabel.replace(/\s+/g, "_")}.pdf`);
+  sheet["!rows"] = [{ hpt: 24 }];
+  sheet["!autofilter"] = { ref: sheet["!ref"] || "A1" };
 }
 
 export function exportClientReportExcel(
   client: ReportClient,
   tasks: ReportTask[],
-  periodLabel: string
+  periodLabel: string,
+  range: ReportRange
 ) {
-  const rows = tasks.map((t) => ({
-    Date: formatDateShort(t.date),
-    Client: client.name,
-    "Task Description": t.description,
-    "Minutes Consumed": t.durationMins,
-    "Hours Consumed": Number(formatMinutesToHours(t.durationMins)),
-  }));
-
-  const summarySheet = XLSX.utils.json_to_sheet([
-    {
-      Client: client.name,
-      Period: periodLabel,
-      "Total AMC Hours": client.totalHours,
-      "Used Hours (This AMC Period)": client.usedHours,
-      "Pending Hours": client.remainingHours,
-    },
+  const periodMins = tasks.reduce((sum, t) => sum + t.durationMins, 0);
+  const summary = XLSX.utils.aoa_to_sheet([
+    ["AMC timesheet report", ""],
+    [client.name, ""],
+    ["Period", `${formatDateShort(range.start)} to ${formatDateShort(range.end)}`],
+    ["Total AMC hours", client.totalHours],
+    ["Hours used in this AMC", client.usedHours],
+    [client.remainingHours < 0 ? "Hours over limit" : "Hours left", Math.abs(client.remainingHours)],
+    ["Tasks in this report", tasks.length],
+    ["Hours in this report", Number(formatMinutesToHours(periodMins))],
   ]);
+  for (let r = 0; r < 8; r++) {
+    for (const c of ["A", "B"]) {
+      const cell = summary[`${c}${r + 1}`];
+      if (!cell) continue;
+      if (r < 2) {
+        cell.s = { ...HEAD, font: { ...HEAD.font, sz: r === 0 ? 11 : 16, bold: r === 1 } };
+      } else {
+        cell.s = {
+          font: c === "B" ? { ...FONT, bold: true, color: { rgb: "17008A" } } : FONT,
+          alignment: { horizontal: "left", vertical: "center" },
+          border: { bottom: THIN },
+        };
+      }
+    }
+  }
+  summary["!cols"] = [{ wch: 30 }, { wch: 32 }];
+  summary["!rows"] = [{ hpt: 24 }, { hpt: 32 }, ...Array.from({ length: 6 }, () => ({ hpt: 22 }))];
 
-  const tasksSheet = XLSX.utils.json_to_sheet(rows);
-  tasksSheet["!cols"] = [
-    { wch: 14 },
-    { wch: 24 },
-    { wch: 65 },
-    { wch: 16 },
-    { wch: 16 },
-  ];
+  const tasksSheet = XLSX.utils.json_to_sheet(
+    tasks.map((t) => ({
+      Date: formatDateShort(t.date),
+      Client: client.name,
+      "Task Description": t.description,
+      "Minutes Consumed": t.durationMins,
+      "Hours Consumed": Number(formatMinutesToHours(t.durationMins)),
+    }))
+  );
+  tasksSheet["!cols"] = [{ wch: 14 }, { wch: 24 }, { wch: 75 }, { wch: 14 }, { wch: 14 }];
+  styleTable(tasksSheet);
+
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, summarySheet, "Summary");
+  XLSX.utils.book_append_sheet(wb, summary, "Summary");
   XLSX.utils.book_append_sheet(wb, tasksSheet, "Timesheet");
-
-  const safeName = client.name.replace(/[^a-zA-Z0-9_-]/g, "_");
-  XLSX.writeFile(wb, `${safeName}_Timesheet_${periodLabel.replace(/\s+/g, "_")}.xlsx`);
+  XLSX.writeFile(wb, fileName(client, periodLabel, "xlsx"));
 }
 
 export function exportAllClientsMasterExcel(
@@ -215,6 +156,7 @@ export function exportAllClientsMasterExcel(
     { wch: 14 },
     { wch: 12 },
   ];
+  styleTable(sheet);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, sheet, "AMC Clients Summary");
   XLSX.writeFile(wb, `AMC_All_Clients_Summary_${new Date().toISOString().slice(0, 10)}.xlsx`);
@@ -233,6 +175,7 @@ export function exportTaskListExcel(tasks: (ReportTask & { client: { name: strin
     }))
   );
   sheet["!cols"] = [{ wch: 14 }, { wch: 26 }, { wch: 80 }, { wch: 10 }, { wch: 10 }, { wch: 18 }];
+  styleTable(sheet);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, sheet, "Tasks");
   XLSX.writeFile(wb, "AMC_Task_Log.xlsx");

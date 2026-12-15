@@ -41,7 +41,9 @@ import {
   exportAllClientsMasterExcel,
   exportClientReportExcel,
   exportClientReportPDF,
+  type ReportRange,
 } from "@/lib/export-reports";
+import { openReportTab } from "@/lib/report-tab";
 import {
   buildReminderMessage,
   ClientHealth,
@@ -427,6 +429,7 @@ export default function DashboardPage() {
     format: "pdf" | "excel",
     allHistory = false
   ) => {
+    const tab = format === "pdf" ? openReportTab(client.name) : null;
     try {
       const { start, end, label } = getPeriodRange(reportPeriod);
       const allClientTasks = await fetchAllTasks(`clientId=${client.id}`);
@@ -451,17 +454,32 @@ export default function DashboardPage() {
       const finalLabel = allHistory ? "All History" : label;
 
       if (clientTasks.length === 0) {
+        tab?.close();
         showToast("err", `No tasks found for ${client.name} in "${finalLabel}".`);
         return;
       }
 
+      // Only work inside the AMC is reported, so the dates shown never go beyond it either.
+      const days = clientTasks.map((t) => dayOf(t.date)).sort();
+      const amcStart = client.amcStartDate ? dayOf(client.amcStartDate) : days[0];
+      const amcEnd = client.amcEndDate ? dayOf(client.amcEndDate) : todayInIndia();
+      const range: ReportRange = allHistory
+        ? { start: amcStart, end: amcEnd, isWholeAmc: true }
+        : {
+            start: start > amcStart ? start : amcStart,
+            end: end < amcEnd ? end : amcEnd,
+            isWholeAmc: start <= amcStart && end >= amcEnd,
+          };
+
       if (format === "pdf") {
-        await exportClientReportPDF(client, clientTasks, finalLabel);
+        await exportClientReportPDF(client, clientTasks, finalLabel, range, tab);
       } else {
-        exportClientReportExcel(client, clientTasks, finalLabel);
+        exportClientReportExcel(client, clientTasks, finalLabel, range);
       }
-      showToast("ok", `${format === "pdf" ? "PDF" : "Excel"} report for ${client.name} downloaded.`);
-    } catch {
+      showToast("ok", `${format === "pdf" ? "PDF" : "Excel"} report for ${client.name} ${tab ? "opened in a new tab" : "downloaded"}.`);
+    } catch (err) {
+      tab?.close();
+      console.error("Report failed:", err);
       showToast("err", "Failed to generate report.");
     }
   };
