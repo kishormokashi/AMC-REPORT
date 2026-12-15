@@ -7,17 +7,32 @@ export async function GET() {
     const [{ data: clients, error: cErr }, { data: tasks, error: tErr }] =
       await Promise.all([
         supabase.from("clients").select("*").order("name", { ascending: true }),
-        supabase.from("tasks").select("client_id, duration_mins"),
+        supabase.from("tasks").select("client_id, date, duration_mins"),
       ]);
 
     if (cErr) throw cErr;
     if (tErr) throw tErr;
 
+    const clientMap = new Map<string, { start: Date | null; end: Date | null }>();
+    for (const c of clients || []) {
+      clientMap.set(c.id, {
+        start: c.amc_start_date ? new Date(c.amc_start_date) : null,
+        end: c.amc_end_date ? new Date(c.amc_end_date) : null,
+      });
+    }
+
     const minsByClient = new Map<string, { mins: number; count: number }>();
     for (const t of tasks || []) {
+      const range = clientMap.get(t.client_id);
+      const tDate = t.date ? new Date(t.date) : null;
+      const inPeriod =
+        !range ||
+        !tDate ||
+        ((!range.start || tDate >= range.start) && (!range.end || tDate <= range.end));
+
       const prev = minsByClient.get(t.client_id) || { mins: 0, count: 0 };
       minsByClient.set(t.client_id, {
-        mins: prev.mins + (t.duration_mins || 0),
+        mins: prev.mins + (inPeriod ? t.duration_mins || 0 : 0),
         count: prev.count + 1,
       });
     }

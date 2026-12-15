@@ -109,18 +109,18 @@ export async function exportClientReportPDF(
 
   autoTable(doc, {
     startY: 65,
-    head: [["Date", "Task Description", "Time (Mins)", "Hours"]],
+    head: [["Date", "Task Description", "Time", "Hours"]],
     body: [
       ...tasks.map((t) => [
         formatDateShort(t.date),
         t.description,
-        `${t.durationMins} min`,
+        t.durationMins >= 60 ? `${formatMinutesToHours(t.durationMins)} hrs` : `${t.durationMins} min`,
         `${formatMinutesToHours(t.durationMins)} hrs`,
       ]),
       [
         "",
         "Total (Selected Period)",
-        `${periodMins} min`,
+        `${formatMinutesToHours(periodMins)} hrs`,
         `${formatMinutesToHours(periodMins)} hrs`,
       ],
     ],

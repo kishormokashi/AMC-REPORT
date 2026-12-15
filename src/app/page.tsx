@@ -911,32 +911,38 @@ export default function DashboardPage() {
                     Hours logged per day across all clients
                   </p>
                   <div className="mt-6 flex h-44 items-end justify-between gap-2 border-b border-slate-100 pb-2">
-                    {Array.from({ length: 7 }).map((_, idx) => {
-                      const d = new Date();
-                      d.setDate(d.getDate() - (6 - idx));
-                      const iso = d.toISOString().slice(0, 10);
-                      const dayMins = tasks
-                        .filter((t) => String(t.date).slice(0, 10) === iso)
-                        .reduce((s, t) => s + t.durationMins, 0);
-                      const dayHrs = Number((dayMins / 60).toFixed(1));
-                      const barPct = Math.min(100, Math.round((dayHrs / 8) * 100));
-                      const label = d.toLocaleDateString("en-IN", { weekday: "short" });
-                      return (
-                        <div key={iso} className="flex flex-1 flex-col items-center gap-1.5">
-                          <span className="text-[11px] text-slate-500">
-                            {dayHrs > 0 ? `${dayHrs}h` : ""}
-                          </span>
-                          <div className="flex h-28 w-full max-w-[36px] items-end rounded-md bg-slate-50">
-                            <div
-                              className="w-full rounded-md bg-teal-600 transition-all"
-                              style={{ height: `${Math.max(barPct, dayHrs > 0 ? 8 : 0)}%` }}
-                              title={`${iso}: ${dayHrs} hrs`}
-                            />
+                    {(() => {
+                      const days = Array.from({ length: 7 }).map((_, idx) => {
+                        const d = new Date();
+                        d.setDate(d.getDate() - (6 - idx));
+                        const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+                        const dayMins = tasks
+                          .filter((t) => String(t.date).slice(0, 10) === iso)
+                          .reduce((s, t) => s + t.durationMins, 0);
+                        const dayHrs = Number((dayMins / 60).toFixed(1));
+                        const label = d.toLocaleDateString("en-IN", { weekday: "short" });
+                        return { iso, dayHrs, label };
+                      });
+                      const maxHrs = Math.max(8, ...days.map((d) => d.dayHrs));
+                      return days.map(({ iso, dayHrs, label }) => {
+                        const barPct = Math.min(100, Math.round((dayHrs / maxHrs) * 100));
+                        return (
+                          <div key={iso} className="flex flex-1 flex-col items-center gap-1.5">
+                            <span className="text-[11px] text-slate-500">
+                              {dayHrs > 0 ? `${dayHrs}h` : ""}
+                            </span>
+                            <div className="flex h-28 w-full max-w-[36px] items-end rounded-md bg-slate-50">
+                              <div
+                                className="w-full rounded-md bg-teal-600 transition-all"
+                                style={{ height: `${Math.max(barPct, dayHrs > 0 ? 8 : 0)}%` }}
+                                title={`${iso}: ${dayHrs} hrs`}
+                              />
+                            </div>
+                            <span className="text-xs text-slate-500">{label}</span>
                           </div>
-                          <span className="text-xs text-slate-500">{label}</span>
-                        </div>
-                      );
-                    })}
+                        );
+                      });
+                    })()}
                   </div>
                 </div>
               </section>
