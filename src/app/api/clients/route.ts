@@ -4,14 +4,26 @@ import { getSupabaseServer } from "@/lib/supabase";
 export async function GET() {
   try {
     const supabase = getSupabaseServer();
-    const [{ data: clients, error: cErr }, { data: tasks, error: tErr }] =
-      await Promise.all([
-        supabase.from("clients").select("*").order("name", { ascending: true }),
-        supabase.from("tasks").select("client_id, date, duration_mins"),
-      ]);
+    const { data: clients, error: cErr } = await supabase
+      .from("clients")
+      .select("*")
+      .order("name", { ascending: true });
 
     if (cErr) throw cErr;
-    if (tErr) throw tErr;
+
+    const tasks: { client_id: string; date: string; duration_mins: number }[] = [];
+    let from = 0;
+    while (true) {
+      const { data: batch, error: tErr } = await supabase
+        .from("tasks")
+        .select("client_id, date, duration_mins")
+        .range(from, from + 999);
+      if (tErr) throw tErr;
+      if (!batch || batch.length === 0) break;
+      tasks.push(...batch);
+      if (batch.length < 1000) break;
+      from += 1000;
+    }
 
     const clientMap = new Map<string, { start: Date | null; end: Date | null }>();
     for (const c of clients || []) {
