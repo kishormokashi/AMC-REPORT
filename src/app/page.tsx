@@ -1566,25 +1566,9 @@ export default function DashboardPage() {
                   {selectedClientForView.name} — Task History
                 </h3>
                 <p className="mt-0.5 text-sm text-slate-500">
-                  {(() => {
-                    const liveUsed =
-                      clientModalTasks.length > 0
-                        ? Number(
-                            (
-                              clientModalTasks.reduce((s, t) => s + t.durationMins, 0) / 60
-                            ).toFixed(2)
-                          )
-                        : selectedClientForView.usedHours;
-                    const livePending = Number(
-                      (selectedClientForView.totalHours - liveUsed).toFixed(2)
-                    );
-                    return (
-                      <>
-                        Total: {selectedClientForView.totalHours} hrs &nbsp;|&nbsp; Used:{" "}
-                        {liveUsed} hrs &nbsp;|&nbsp; Pending: {livePending} hrs
-                      </>
-                    );
-                  })()}
+                  Total: {selectedClientForView.totalHours} hrs &nbsp;|&nbsp; Used:{" "}
+                  {selectedClientForView.usedHours} hrs &nbsp;|&nbsp; Pending:{" "}
+                  {selectedClientForView.remainingHours} hrs
                 </p>
               </div>
               <div className="flex items-center gap-2">
