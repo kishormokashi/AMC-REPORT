@@ -454,9 +454,11 @@ export default function DashboardPage() {
       const data = await res.json();
       const allClientTasks: TaskItem[] = data.tasks || [];
 
+      const amcScopedTasks = allClientTasks.filter((t) => isWithinAmcPeriod(t.date, client));
+
       const filtered = allHistory
-        ? allClientTasks
-        : allClientTasks.filter((t) => {
+        ? amcScopedTasks
+        : amcScopedTasks.filter((t) => {
             const d = new Date(t.date);
             return d >= start && d <= end;
           });
@@ -518,13 +520,21 @@ export default function DashboardPage() {
     });
   }, [clients, searchQuery, statusFilter, sortBy]);
 
+  const isWithinAmcPeriod = (taskDateStr: string, client: ClientItem): boolean => {
+    const tDate = new Date(taskDateStr);
+    if (client.amcStartDate && tDate < new Date(client.amcStartDate)) return false;
+    if (client.amcEndDate && tDate > new Date(client.amcEndDate)) return false;
+    return true;
+  };
+
   const handleOpenClientTasks = async (client: ClientItem) => {
     setSelectedClientForView(client);
     setLoadingClientTasks(true);
     try {
       const res = await fetch(`/api/tasks?clientId=${client.id}`);
       const data = await res.json();
-      setClientModalTasks(data.tasks || []);
+      const all: TaskItem[] = data.tasks || [];
+      setClientModalTasks(all.filter((t) => isWithinAmcPeriod(t.date, client)));
     } catch {
       setClientModalTasks([]);
     } finally {
