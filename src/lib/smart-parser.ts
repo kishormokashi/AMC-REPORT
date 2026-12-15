@@ -1,11 +1,18 @@
+import { validDay } from "./date-utils";
+
 export interface ParsedTaskItem {
   rawLine: string;
-  date: string; // YYYY-MM-DD
+  /** YYYY-MM-DD, or "" when the notes have a day that does not exist, such as 31/02. */
+  date: string;
   clientId: string | null;
   clientName: string;
+  /** The name as typed in the notes when it is not a known client; null if none was given. */
+  sourceName: string | null;
   description: string;
   durationMins: number;
   isDefaultDuration: boolean;
+  /** A time in the text that was read as part of the work, not as the time spent. */
+  ignoredTime: string | null;
   matched: boolean;
 }
 
@@ -21,71 +28,107 @@ function toIsoDate(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/** The date on a date line; "" when it is written as a date but no such day exists; null otherwise. */
 function tryParseDateLine(line: string): string | null {
-  const cleaned = line.trim().replace(/^#+\s*/, "");
-  // Match DD/MM/YYYY, DD-MM-YYYY, or DD.MM.YYYY
-  const dmy = cleaned.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2,4})$/);
-  if (dmy) {
-    const day = Number(dmy[1]);
-    const month = Number(dmy[2]) - 1;
-    let year = Number(dmy[3]);
-    if (year < 100) year += 2000;
-    const d = new Date(year, month, day);
-    if (!Number.isNaN(d.getTime())) return toIsoDate(d);
-  }
+  const cleaned = line.trim().replace(/^#+\s*/, "").replace(/\s*[:\-–]+$/, "");
+  let parts: [year: number, month: number, day: number] | null = null;
 
-  // Match "03 Dec 2026" or "3 Dec 26"
-  const textDate = cleaned.match(/^(\d{1,2})\s+([A-Za-z]{3,9})\s+(\d{2,4})$/);
-  if (textDate) {
-    let year = Number(textDate[3]);
-    if (year < 100) year += 2000;
-    const d = new Date(`${textDate[1]} ${textDate[2]} ${year}`);
-    if (!Number.isNaN(d.getTime())) return toIsoDate(d);
-  }
+  // DD/MM/YYYY, DD-MM-YYYY or DD.MM.YYYY
+  const dmy = cleaned.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4}|\d{2})$/);
+  if (dmy) parts = [Number(dmy[3]), Number(dmy[2]), Number(dmy[1])];
 
-  // Match YYYY-MM-DD
+  // "03 Dec 2026", "3 December 26" or "3rd Dec, 2026"
+  const text = cleaned.match(/^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s+(\d{4}|\d{2})$/);
+  const month = text ? MONTHS.indexOf(text[2].slice(0, 3).toLowerCase()) + 1 : 0;
+  if (text && month) parts = [Number(text[3]), month, Number(text[1])];
+
+  // YYYY-MM-DD
   const ymd = cleaned.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
-  if (ymd) {
-    const d = new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]));
-    if (!Number.isNaN(d.getTime())) return toIsoDate(d);
-  }
+  if (ymd) parts = [Number(ymd[1]), Number(ymd[2]), Number(ymd[3])];
 
-  return null;
+  if (!parts) return null;
+  const [year, m, d] = parts;
+  const two = (n: number) => String(n).padStart(2, "0");
+  return validDay(`${year < 100 ? year + 2000 : year}-${two(m)}-${two(d)}`) ?? "";
 }
 
-function extractDuration(text: string, defaultMins: number): { mins: number; isDefault: boolean; cleanedText: string } {
-  // Avoid matching numbers inside URLs by stripping URLs temporarily for duration detection
-  const textWithoutUrls = text.replace(/https?:\/\/\S+/gi, "");
+const HOURS = "(?:hours?|hrs?|h)";
+const MINUTES = "(?:minutes?|mins?|m)";
+/** "1:30 hrs", "1/2 hr", "1.5 hrs", "1 hr 30 min", "1h30m" or "45 min". */
+const TIME = new RegExp(
+  `(?<![\\w.,/:])(?:(\\d+):([0-5]\\d)\\s*${HOURS}|(\\d+)/([1-9]\\d*)\\s*${HOURS}|` +
+    `(\\d+(?:\\.\\d+)?)\\s*${HOURS}(?:(?:\\s*(?:and|&|,))?\\s*(\\d+)\\s*${MINUTES})?|(\\d+(?:\\.\\d+)?)\\s*(${MINUTES}))(?![a-z0-9])`,
+  "gi"
+);
+/** Words that make a time part of the sentence: "every 24 hrs", "within 2 hours". */
+const NOT_SPENT = /\b(?:every|each|within|in|after|before|last|next|past|under|than|until|upto|up to|down for|per)\s*$/i;
 
-  // Match combined "1 hr 30 min" or single "1.5 hr" / "15 min"
-  const combined = textWithoutUrls.match(/\(?\b(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\s+(\d+)\s*(?:minutes?|mins?|m)\b\)?/i);
-  if (combined) {
-    const mins = Math.round(Number.parseFloat(combined[1]) * 60 + Number.parseInt(combined[2], 10));
-    const cleanedText = text.replace(combined[0], "").replace(/\s*[-–:]\s*$/, "").replace(/\s{2,}/g, " ").trim();
-    return { mins: mins > 0 ? mins : defaultMins, isDefault: false, cleanedText: cleanedText || text.trim() };
+/**
+ * The time spent, as opposed to a number that is part of the work ("24 hrs downtime"). It counts
+ * when it stands apart: in brackets, at the end of a line, before a separator at the start, or
+ * after a word such as "took". Anything else is left in the text and reported as ignoredTime.
+ */
+function extractDuration(
+  text: string,
+  defaultMins: number
+): { mins: number; isDefault: boolean; cleanedText: string; ignoredTime: string | null } {
+  // Blank out links, keeping positions, so numbers inside them are never read.
+  const source = text.replace(/(?:https?:\/\/|www\.)\S+/gi, (url) => "_".repeat(url.length));
+  let ignoredTime: string | null = null;
+  let best: { mins: number; start: number; end: number; rank: number } | null = null;
+
+  for (const m of source.matchAll(TIME)) {
+    let start = m.index;
+    let end = start + m[0].length;
+    const mins = Math.round(
+      m[1] ? Number(m[1]) * 60 + Number(m[2])
+      : m[3] ? (Number(m[3]) / Number(m[4])) * 60
+      : m[5] ? Number(m[5]) * 60 + Number(m[6] || 0)
+      : Number(m[7])
+    );
+    const before = source.slice(0, start);
+    const after = source.slice(end);
+    // "300 m" is a length; "30m" is a time.
+    const metres = m[8]?.toLowerCase() === "m" && /\s/.test(m[0]);
+
+    const open = before.match(/[([]\s*(?:(?:time|approx\.?|total|around|about|~)\s*[:\-]?\s*)?$/i);
+    const close = after.match(/^\s*(?:approx\.?|total|only)?\s*[)\]]/i);
+    const lead = before.match(/(?:^|[\s\-–:,|])(?:time(?:\s+(?:spent|taken))?|took|taken|spent|duration)\s*[:=\-–]?\s*$/i);
+    let rank = 0;
+    if (open && close) {
+      rank = 4;
+      start -= open[0].length;
+      end += close[0].length;
+    } else if (metres || NOT_SPENT.test(before)) {
+      rank = 0;
+    } else if (lead) {
+      rank = 3;
+      start -= lead[0].length;
+    } else if (/^[\s.,;]*(?:\n|$)/.test(after)) {
+      rank = 2;
+    } else if (/(?:^|\n)\s*$/.test(before) && /^\s*[-–:|]/.test(after)) {
+      rank = 1;
+    }
+    if (mins <= 0) continue;
+    if (rank === 0) ignoredTime ??= m[0];
+    // On a tie the later one wins: the time normally closes the line.
+    else if (!best || rank >= best.rank) best = { mins, start, end, rank };
   }
 
-  const regex = /\(?\b(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m)\b\)?/i;
-  const match = textWithoutUrls.match(regex);
-  if (!match) {
-    return { mins: defaultMins, isDefault: true, cleanedText: text.trim() };
-  }
-
-  const value = Number.parseFloat(match[1]);
-  const unit = match[2].toLowerCase();
-  const mins = unit.startsWith("h") ? Math.round(value * 60) : Math.round(value);
-  const cleanedText = text
-    .replace(match[0], "")
-    .replace(/\(\s*\)/g, "")
-    .replace(/\s*[-–:]\s*$/, "")
-    .replace(/\s{2,}/g, " ")
+  if (!best) return { mins: defaultMins, isDefault: true, cleanedText: text.trim(), ignoredTime };
+  const cleanedText = `${text.slice(0, best.start)} ${text.slice(best.end)}`
+    .replace(/[ \t]{2,}/g, " ")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join("\n")
+    .replace(/^\s*[-–:|]+\s*/, "")
+    .replace(/\s*[-–:|,]+\s*$/, "")
+    .replace(/\s+\.$/, ".")
     .trim();
-
-  return {
-    mins: mins > 0 ? mins : defaultMins,
-    isDefault: false,
-    cleanedText: cleanedText || text.trim(),
-  };
+  return { mins: best.mins, isDefault: false, cleanedText: cleanedText || text.trim(), ignoredTime: null };
 }
 
 function stripDomain(name: string): string {
@@ -96,76 +139,108 @@ function stripDomain(name: string): string {
     .trim();
 }
 
-function matchClient(text: string, clients: ClientRef[]): { client: ClientRef | null; remainingText: string } {
-  const normalized = text.toLowerCase();
+function compact(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
 
-  // Sort by name length descending so longer specific names match first
-  const sorted = [...clients].sort((a, b) => b.name.length - a.name.length);
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
-  // 1. Exact full name match (e.g. "adorwelding.com")
-  for (const client of sorted) {
-    const cName = client.name.trim();
-    if (!cName) continue;
-    const idx = normalized.indexOf(cName.toLowerCase());
-    if (idx !== -1) {
-      const before = text.slice(0, idx);
-      const after = text.slice(idx + cName.length);
-      const remaining = `${before} ${after}`.replace(/^[\s:\-–]+/, "").replace(/\s{2,}/g, " ").trim();
-      return { client, remainingText: remaining };
-    }
+function tidy(text: string): string {
+  return text.replace(/^[\s:\-–]+/, "").replace(/\s{2,}/g, " ").trim();
+}
+
+/** "praj: fix", "ador - fix" or "ador- fix". The label is what comes before the separator. */
+function splitLabel(text: string): { label: string; rest: string } | null {
+  const m = text.match(/^([^:–\n]{2,60}?)(?:\s*[:–]\s*|\s*-\s+)([\s\S]+)$/);
+  if (!m || m[1].trim().split(/\s+/).length > 5) return null;
+  return { label: m[1].trim(), rest: m[2].trim() };
+}
+
+/** Client whose name is spelled out by the first one to four words of the text. */
+function matchLeadingName(text: string, clients: ClientRef[]): { client: ClientRef; rest: string } | null {
+  const words = [...text.matchAll(/[^\s:–,]+/g)].slice(0, 4);
+  // Longest first, so "praj hipurity" is not taken for "praj".
+  for (let k = words.length; k >= 1; k--) {
+    const last = words[k - 1];
+    const end = last.index + last[0].length;
+    const lead = text.slice(0, end);
+    const full = compact(lead);
+    const base = compact(stripDomain(lead));
+    const client = clients.find((c) => {
+      const cBase = compact(stripDomain(c.name));
+      return cBase.length >= 3 && (compact(c.name) === full || cBase === base);
+    });
+    if (client) return { client, rest: tidy(text.slice(end)) };
+  }
+  return null;
+}
+
+/**
+ * Short or extended forms ("ador" -> adorwelding.com). Only safe on text the user wrote as a
+ * client name; ordinary words such as "the" would otherwise match theviberealty.com.
+ */
+function matchShortName(label: string, clients: ClientRef[]): ClientRef | null {
+  const typed = compact(stripDomain(label));
+  if (typed.length < 3) return null;
+  const startsWithTyped = clients.filter((c) => compact(stripDomain(c.name)).startsWith(typed));
+  if (startsWithTyped.length > 0) return startsWithTyped.length === 1 ? startsWithTyped[0] : null;
+  const extended = clients
+    .map((c) => ({ c, base: compact(stripDomain(c.name)) }))
+    .filter(({ base }) => base.length >= 6 && typed.startsWith(base))
+    .sort((a, b) => b.base.length - a.base.length);
+  return extended[0]?.c ?? null;
+}
+
+/** A client named somewhere inside the text. Two different clients is ambiguous, so no match. */
+function matchMention(text: string, clients: ClientRef[]): { client: ClientRef; rest: string } | null {
+  const find = (source: string, name: (c: ClientRef) => string) =>
+    clients.flatMap((client) => {
+      const n = name(client);
+      if (n.length < 3) return [];
+      const m = source.match(new RegExp(`(?<![a-z0-9])${n}(?![a-z0-9])`, "i"));
+      return m && m.index !== undefined ? [{ client, index: m.index, length: m[0].length }] : [];
+    });
+
+  let hits = find(text, (c) => escapeRegExp(c.name.trim().toLowerCase().replace(/\.+$/, "")));
+  if (hits.length === 0) {
+    // Blank out links (same length, so positions still line up) before looking for bare names.
+    const noLinks = text.replace(/https?:\/\/\S+/gi, (url) => " ".repeat(url.length));
+    hits = find(noLinks, (c) => stripDomain(c.name).replace(/\s+/g, "\\s+"));
+  }
+  if (hits.length !== 1) return null;
+  const { client, index, length } = hits[0];
+  return { client, rest: tidy(`${text.slice(0, index)} ${text.slice(index + length)}`) };
+}
+
+/** For text written as a client name, e.g. the "1) name" header. */
+function matchClientName(name: string, clients: ClientRef[]): ClientRef | null {
+  return (
+    matchLeadingName(name, clients)?.client ??
+    matchShortName(name, clients) ??
+    matchMention(name, clients)?.client ??
+    null
+  );
+}
+
+/** For a task line that may or may not name its client. */
+function matchTaskText(
+  text: string,
+  clients: ClientRef[]
+): { client: ClientRef | null; rest: string; sourceName: string | null } {
+  const leading = matchLeadingName(text, clients);
+  if (leading) return { client: leading.client, rest: leading.rest || text, sourceName: null };
+
+  const labelled = splitLabel(text);
+  if (labelled) {
+    const client = matchShortName(labelled.label, clients);
+    if (client) return { client, rest: labelled.rest, sourceName: null };
   }
 
-  // 2. Domain-stripped base name match (e.g. "adorwelding", "advik", "praj")
-  for (const client of sorted) {
-    const base = stripDomain(client.name);
-    if (base.length < 3) continue;
-    const regex = new RegExp(`\\b${base.replace(/\s+/g, "\\s+")}\\b`, "i");
-    const match = text.match(regex);
-    if (match && match.index !== undefined) {
-      const before = text.slice(0, match.index);
-      const after = text.slice(match.index + match[0].length);
-      const remaining = `${before} ${after}`.replace(/^[\s:\-–]+/, "").replace(/\s{2,}/g, " ").trim();
-      return { client, remainingText: remaining };
-    }
-  }
-
-  // 3. Short-form / prefix / space-insensitive match (e.g. "ador" -> "adorwelding.com", "ador welding" -> "adorwelding.com")
-  const compactText = normalized.replace(/[^a-z0-9]/g, "");
-  for (const client of sorted) {
-    const compactBase = stripDomain(client.name).replace(/\s+/g, "");
-    if (compactBase.length >= 3 && compactText.includes(compactBase)) {
-      return { client, remainingText: text };
-    }
-  }
-
-  const words = text.split(/[\s:\-–,]+/).filter((w) => w.length >= 3);
-  for (const word of words) {
-    const wLower = word.toLowerCase();
-    for (const client of sorted) {
-      const base = stripDomain(client.name).replace(/\s+/g, "");
-      if (base.length >= 4 && (base.startsWith(wLower) || wLower.startsWith(base))) {
-        const idx = normalized.indexOf(wLower);
-        const before = idx !== -1 ? text.slice(0, idx) : "";
-        const after = idx !== -1 ? text.slice(idx + wLower.length) : text;
-        const remaining = `${before} ${after}`.replace(/^[\s:\-–]+/, "").replace(/\s{2,}/g, " ").trim();
-        return { client, remainingText: remaining || text };
-      }
-    }
-  }
-
-  // 4. 3-char brand prefix fallback (e.g. "hegadvancedmaterials" -> "hegltd.com" / "heglimited.com")
-  const firstWord = (words[0] || "").toLowerCase();
-  if (firstWord.length >= 3) {
-    const prefix3 = firstWord.slice(0, 3);
-    const prefixMatches = sorted.filter((c) =>
-      stripDomain(c.name).replace(/\s+/g, "").startsWith(prefix3)
-    );
-    if (prefixMatches.length === 1) {
-      return { client: prefixMatches[0], remainingText: text };
-    }
-  }
-
-  return { client: null, remainingText: text };
+  const mention = matchMention(text, clients);
+  if (mention) return { client: mention.client, rest: mention.rest || text, sourceName: null };
+  return { client: null, rest: text, sourceName: null };
 }
 
 export function parseSmartTasks(
@@ -173,99 +248,97 @@ export function parseSmartTasks(
   clients: ClientRef[],
   defaultMins = 45
 ): ParsedTaskItem[] {
-  const lines = rawText.split(/\r?\n/);
   let currentDate = toIsoDate(new Date());
-  let currentClient: ClientRef | null = null;
-  let currentClientRaw = "";
-  let currentTaskLines: string[] = [];
+  /** Set by a "1) name" line. An unknown name keeps client null and is never guessed from task text. */
+  let header: { name: string; client: ClientRef | null } | null = null;
+  let taskLines: string[] = [];
+  type TaskKind = "numbered" | "bullet" | "plain";
+  let taskKind = "plain" as TaskKind;
   const results: ParsedTaskItem[] = [];
 
   const flushTask = () => {
-    if (currentTaskLines.length === 0) return;
-    const fullText = currentTaskLines.join("\n").trim();
-    if (!fullText || /^\d+\)\s*[-–:]?\s*$/.test(fullText)) {
-      currentTaskLines = [];
-      return;
-    }
+    const fullText = taskLines.join("\n").trim();
+    taskLines = [];
+    if (!fullText) return;
 
-    const { mins, isDefault, cleanedText } = extractDuration(fullText, defaultMins);
+    const { mins, isDefault, cleanedText, ignoredTime } = extractDuration(fullText, defaultMins);
+    const found = header
+      ? { client: header.client, rest: cleanedText, sourceName: header.client ? null : header.name }
+      : matchTaskText(cleanedText, clients);
 
-    if (currentClient) {
-      results.push({
-        rawLine: fullText,
-        date: currentDate,
-        clientId: currentClient.id,
-        clientName: currentClient.name,
-        description: cleanedText,
-        durationMins: mins,
-        isDefaultDuration: isDefault,
-        matched: true,
-      });
-    } else {
-      const { client, remainingText } = matchClient(cleanedText, clients);
-      results.push({
-        rawLine: fullText,
-        date: currentDate,
-        clientId: client ? client.id : null,
-        clientName: client ? client.name : currentClientRaw || "Unmatched Client",
-        description: remainingText || cleanedText,
-        durationMins: mins,
-        isDefaultDuration: isDefault,
-        matched: Boolean(client),
-      });
-    }
-    currentTaskLines = [];
+    results.push({
+      rawLine: fullText,
+      date: currentDate,
+      clientId: found.client?.id ?? null,
+      clientName: found.client?.name ?? found.sourceName ?? "Unmatched Client",
+      sourceName: found.sourceName,
+      description: found.rest,
+      durationMins: mins,
+      isDefaultDuration: isDefault,
+      ignoredTime,
+      matched: Boolean(found.client),
+    });
   };
 
-  for (const rawLine of lines) {
+  const startTask = (kind: TaskKind, text: string) => {
+    flushTask();
+    taskKind = kind;
+    taskLines = [text.trim()];
+  };
+
+  for (const rawLine of rawText.split(/\r?\n/)) {
     const trimmed = rawLine.trim();
 
-    // 1. Ignore empty lines or separator lines (====, ----)
-    if (!trimmed || /^[=\-_]{4,}$/.test(trimmed)) {
-      continue;
-    }
+    // 1. Empty lines, separators (====, ----) and bare bullets
+    if (!trimmed || /^[=\-_]{4,}$/.test(trimmed) || /^[-*•]$/.test(trimmed)) continue;
 
     // 2. Date line (e.g. 1-12-26, 03/12/2026)
     const parsedDate = tryParseDateLine(trimmed);
-    if (parsedDate) {
+    if (parsedDate !== null) {
       flushTask();
-      currentClient = null;
-      currentClientRaw = "";
+      header = null;
       currentDate = parsedDate;
       continue;
     }
 
-    // 3. Client header line (e.g. "1) hegadvancedmaterials -")
-    const clientHeaderMatch = trimmed.match(/^\d+\)\s*(.+?)\s*[-–:]?\s*$/);
-    if (clientHeaderMatch) {
+    // 3. Client header (e.g. "1) hegadvancedmaterials -"), optionally with a task on the same line
+    const headerMatch = trimmed.match(/^\d+\)\s*(.*)$/);
+    if (headerMatch) {
       flushTask();
-      const candidateName = clientHeaderMatch[1].replace(/[-–:]+$/, "").trim();
-      const { client } = matchClient(candidateName, clients);
-      currentClient = client;
-      currentClientRaw = candidateName;
+      const text = headerMatch[1].replace(/[\s\-–:]+$/, "").trim();
+      if (!text) {
+        header = null;
+        continue;
+      }
+      const inline = splitLabel(text);
+      const name = inline ? inline.label : text;
+      header = { name, client: matchClientName(name, clients) };
+      if (inline) startTask("plain", inline.rest);
       continue;
     }
 
-    // 4. Numbered task start (e.g. "1. PFA document...")
-    const numberedTaskMatch = trimmed.match(/^\d+\.\s+(.+)$/);
-    if (numberedTaskMatch) {
-      flushTask();
-      currentTaskLines.push(numberedTaskMatch[1].trim());
+    // 4. Numbered task (e.g. "1. PFA document...")
+    const numbered = trimmed.match(/^\d+\.\s+(.+)$/);
+    if (numbered) {
+      startTask("numbered", numbered[1]);
       continue;
     }
 
-    // 5. Bullet task start (e.g. "- ador: bug fix")
-    if (/^[-*•]\s+/.test(trimmed) && currentTaskLines.length === 0) {
-      flushTask();
-      currentTaskLines.push(trimmed.replace(/^[-*•]\s+/, "").trim());
-      flushTask();
+    // 5. Bullet: a task of its own, unless it is a sub-point of a numbered task
+    const bullet = trimmed.match(/^[-*•]\s+(.+)$/);
+    if (bullet && !(taskLines.length > 0 && taskKind === "numbered")) {
+      startTask("bullet", bullet[1]);
       continue;
     }
 
-    // 6. Continuation line of current multi-line task
-    if (currentTaskLines.length > 0) {
-      currentTaskLines.push(trimmed);
+    // 6. Anything else continues the open task, or starts one, so no line is ever dropped
+    if (taskLines.length === 0) {
+      startTask("plain", trimmed);
+      continue;
     }
+    const label = !header && taskKind !== "numbered" ? splitLabel(trimmed) : null;
+    if (label && matchClientName(label.label, clients)) startTask("plain", trimmed);
+    else taskLines.push(trimmed);
   }
 
   flushTask();

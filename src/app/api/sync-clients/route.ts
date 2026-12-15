@@ -3,6 +3,7 @@ import * as XLSX from "xlsx";
 import { GoogleAuth } from "google-auth-library";
 import { getSupabaseServer } from "@/lib/supabase";
 import { isAdminRequest } from "@/lib/auth";
+import { validDay } from "@/lib/date-utils";
 
 const DEFAULT_SHEET_URL =
   "https://docs.google.com/spreadsheets/d/1qZ8y_asPHIfTlmjoZ-6y5Bks_qyoKgYdYqQVqoKZGfU/edit?gid=0#gid=0";
@@ -16,26 +17,41 @@ function buildExportUrl(sheetUrl: string): string {
   return `https://docs.google.com/spreadsheets/d/${id}/export?format=xlsx&gid=${gid}`;
 }
 
-function parseExcelDate(val: unknown): Date | null {
-  if (!val) return null;
-  if (val instanceof Date && !Number.isNaN(val.getTime())) return val;
+/** The day in a cell as midnight UTC. Null when the cell is empty; undefined when it is not a date. */
+function parseSheetDate(val: unknown): string | null | undefined {
+  const iso = (y: number, m: number, d: number) => {
+    const two = (n: number) => String(n).padStart(2, "0");
+    const day = validDay(`${y < 100 ? y + 2000 : y}-${two(m)}-${two(d)}`);
+    return day ? `${day}T00:00:00.000Z` : undefined;
+  };
   if (typeof val === "number") {
     const parsed = XLSX.SSF.parse_date_code(val);
-    if (parsed) return new Date(parsed.y, parsed.m - 1, parsed.d);
+    return parsed && parsed.y >= 2000 ? iso(parsed.y, parsed.m, parsed.d) : undefined;
   }
-  const str = String(val).trim();
-  if (!str) return null;
+  const str = String(val ?? "").trim();
+  if (!str || /^[-–]+$/.test(str)) return null;
+  // Written the Indian way, day first. JavaScript would read 04/03/2027 as 3 April.
+  const dmy = str.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4}|\d{2})$/);
+  if (dmy) return iso(Number(dmy[3]), Number(dmy[2]), Number(dmy[1]));
+  const ymd = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (ymd) return iso(Number(ymd[1]), Number(ymd[2]), Number(ymd[3]));
   const d = new Date(str);
-  return Number.isNaN(d.getTime()) ? null : d;
+  return Number.isNaN(d.getTime()) ? undefined : iso(d.getFullYear(), d.getMonth() + 1, d.getDate());
 }
 
-function findColumnValue(row: Record<string, unknown>, candidates: string[]): unknown {
-  const keys = Object.keys(row);
-  for (const cand of candidates) {
-    const found = keys.find((k) => k.toLowerCase().includes(cand));
-    if (found && row[found] !== undefined && row[found] !== "") {
-      return row[found];
-    }
+/** The hours in a cell. Null when the cell is empty; undefined when it is not a number. */
+function parseHours(val: unknown): number | null | undefined {
+  const str = String(val ?? "").trim();
+  if (!str || /^[-–]+$/.test(str)) return null;
+  const match = str.replace(/,/g, "").match(/^\D*?(\d+(?:\.\d+)?)/);
+  return match ? Number(match[1]) : undefined;
+}
+
+/** Columns are found once, by heading, so an empty cell is never filled from another column. */
+function findColumn(headers: string[], candidates: RegExp[], taken: (string | undefined)[] = []): string | undefined {
+  for (const pattern of candidates) {
+    const found = headers.find((h) => !taken.includes(h) && pattern.test(h));
+    if (found) return found;
   }
   return undefined;
 }
@@ -86,38 +102,84 @@ export async function POST(req: Request) {
     const sheet = workbook.Sheets[firstSheetName];
     const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" });
 
-    let syncedCount = 0;
-    for (const row of rows) {
-      const rawName = findColumnValue(row, ["client", "project", "company", "website", "url", "name"]);
-      const name = String(rawName || "").trim();
-      if (!name || name.toLowerCase() === "total") continue;
+    const columns = Object.keys(rows[0] || {});
+    const nameCol = findColumn(columns, [/client/i, /project/i, /company/i, /website/i, /url/i, /name/i]);
+    const startCol = findColumn(columns, [/start/i, /\bfrom\b/i], [nameCol]);
+    const endCol = findColumn(columns, [/\bend/i, /expiry/i, /valid/i, /\bto\b/i], [nameCol, startCol]);
+    const hoursCol = findColumn(columns, [/hour/i, /hrs/i, /allot?ted|allocated/i], [nameCol, startCol, endCol]);
+    const emailCol = findColumn(columns, [/mail/i], [nameCol]);
 
-      const rawHours = findColumnValue(row, ["man", "hour", "hrs", "allocated"]);
-      const totalHours = Number.parseFloat(String(rawHours || "0").replace(/[^0-9.]/g, "")) || 0;
-
-      const rawStart = findColumnValue(row, ["start", "from"]);
-      const rawEnd = findColumnValue(row, ["end", "expiry", "to", "valid"]);
-      const rawEmail = findColumnValue(row, ["email", "mail"]);
-
-      const amcStartDate = parseExcelDate(rawStart);
-      const amcEndDate = parseExcelDate(rawEnd);
-
-      const { error } = await supabase.from("clients").upsert(
-        {
-          name,
-          ...(totalHours > 0 ? { total_hours: totalHours } : {}),
-          ...(amcStartDate ? { amc_start_date: amcStartDate.toISOString() } : {}),
-          ...(amcEndDate ? { amc_end_date: amcEndDate.toISOString() } : {}),
-          ...(rawEmail ? { contact_email: String(rawEmail).trim() } : {}),
-          status: "ACTIVE",
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "name" }
+    if (!nameCol || !hoursCol || !startCol || !endCol) {
+      return NextResponse.json(
+        { error: "The Google Sheet needs columns for the client, AMC start, AMC end and hours. Nothing was changed." },
+        { status: 400 }
       );
-
-      if (error) throw error;
-      syncedCount++;
     }
+
+    const { data: existing, error: readError } = await supabase.from("clients").select("id, name, status");
+    if (readError) throw readError;
+    const byName = new Map((existing || []).map((c) => [String(c.name).trim().toLowerCase(), c]));
+
+    const seen = new Set<string>();
+    const problems: string[] = [];
+    const updates: Record<string, unknown>[] = [];
+    const now = new Date().toISOString();
+
+    for (const row of rows) {
+      const name = String(row[nameCol] || "").trim();
+      const key = name.toLowerCase();
+      if (!name || key === "total" || key === "grand total") continue;
+      if (seen.has(key)) {
+        problems.push(`${name} is listed twice; the first row was used`);
+        continue;
+      }
+      seen.add(key);
+
+      const hours = parseHours(row[hoursCol]);
+      const start = parseSheetDate(row[startCol]);
+      const end = parseSheetDate(row[endCol]);
+      if (hours === undefined) problems.push(`${name}: hours not understood`);
+      if (start === undefined) problems.push(`${name}: start date not understood`);
+      if (end === undefined) problems.push(`${name}: end date not understood`);
+      const email = emailCol ? String(row[emailCol] || "").trim() : "";
+
+      // An emptied cell is cleared in the app too. One that cannot be read keeps its old value.
+      updates.push({
+        name: byName.get(key)?.name ?? name,
+        ...(hours !== undefined ? { total_hours: hours ?? 0 } : {}),
+        ...(start !== undefined ? { amc_start_date: start } : {}),
+        ...(end !== undefined ? { amc_end_date: end } : {}),
+        ...(email ? { contact_email: email } : {}),
+        status: "ACTIVE",
+        updated_at: now,
+      });
+    }
+
+    // Clients missing from the Sheet are set aside with their tasks, never deleted. When most of
+    // them are missing the Sheet itself is probably broken, so then nothing is touched.
+    const current = (existing || []).filter((c) => c.status !== "INACTIVE");
+    const missing = current.filter((c) => !seen.has(String(c.name).trim().toLowerCase()));
+    if (seen.size === 0 || missing.length > Math.max(3, current.length / 2)) {
+      return NextResponse.json(
+        {
+          error: `${missing.length} of ${current.length} clients are missing from the Google Sheet, so nothing was changed. Check the Sheet.`,
+        },
+        { status: 400 }
+      );
+    }
+
+    for (const update of updates) {
+      const { error } = await supabase.from("clients").upsert(update, { onConflict: "name" });
+      if (error) throw error;
+    }
+    if (missing.length > 0) {
+      const { error } = await supabase
+        .from("clients")
+        .update({ status: "INACTIVE", updated_at: now })
+        .in("id", missing.map((c) => c.id));
+      if (error) throw error;
+    }
+    const syncedCount = updates.length;
 
     await supabase.from("app_settings").upsert(
       {
@@ -131,7 +193,15 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       syncedCount,
-      message: `Synced ${syncedCount} clients from Google Sheet.`,
+      removed: missing.map((c) => c.name),
+      problems,
+      message: [
+        `Synced ${syncedCount} clients from the Google Sheet.`,
+        missing.length > 0 && `No longer in it: ${missing.map((c) => c.name).join(", ")}.`,
+        problems.length > 0 && `Check: ${problems.join("; ")}.`,
+      ]
+        .filter(Boolean)
+        .join(" "),
     });
   } catch (error) {
     console.error("POST /api/sync-clients error:", error);

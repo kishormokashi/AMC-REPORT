@@ -1,7 +1,17 @@
 import { NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 import { getSupabaseServer } from "@/lib/supabase";
-import { isAdminRequest } from "@/lib/auth";
+import { isAdminRequest, isCronRequest } from "@/lib/auth";
+import { daysBetween, formatDateShort, todayInIndia } from "@/lib/date-utils";
+import { escapeHtml, mailError } from "@/lib/html";
+
+/** Vercel Cron calls with GET. Cron only: a link must not be able to trigger this for a logged-in admin. */
+export async function GET(req: Request) {
+  if (!(await isCronRequest())) {
+    return NextResponse.json({ error: "Cron only" }, { status: 401 });
+  }
+  return POST(req);
+}
 
 export async function POST(req: Request) {
   try {
@@ -16,9 +26,10 @@ export async function POST(req: Request) {
 
     const { data: settings } = await supabase
       .from("app_settings")
-      .select("alert_email")
+      .select("alert_email, alert_window_days")
       .eq("id", "default")
       .maybeSingle();
+    const windowDays = settings?.alert_window_days ?? 5;
 
     const recipient =
       String(body.recipientEmail || "").trim() ||
@@ -38,38 +49,30 @@ export async function POST(req: Request) {
 
     const { data: clients, error } = await supabase
       .from("clients")
-      .select("id, name, amc_end_date, total_hours")
+      .select("id, name, amc_end_date, status")
       .order("amc_end_date", { ascending: true });
 
     if (error) throw error;
 
-    const now = new Date();
-    const msPerDay = 1000 * 60 * 60 * 24;
-
+    const today = todayInIndia();
     const expiringSoon: { name: string; endDate: string; daysText: string }[] = [];
 
     for (const c of clients || []) {
-      if (!c.amc_end_date) continue;
-      const end = new Date(c.amc_end_date);
-      const diffDays = Math.ceil((end.getTime() - now.getTime()) / msPerDay);
-      if (diffDays >= 0 && diffDays <= 3) {
-        const formattedDate = end.toLocaleDateString("en-IN", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        });
-        expiringSoon.push({
-          name: c.name,
-          endDate: formattedDate,
-          daysText: diffDays === 0 ? "Expires Today" : `In ${diffDays} day(s)`,
-        });
-      }
+      if (!c.amc_end_date || c.status === "INACTIVE") continue;
+      const days = daysBetween(today, c.amc_end_date);
+      if (days < 0 || days > windowDays) continue;
+      expiringSoon.push({
+        name: escapeHtml(c.name),
+        endDate: formatDateShort(c.amc_end_date),
+        daysText: days === 0 ? "Ends today" : `In ${days} day${days === 1 ? "" : "s"}`,
+      });
     }
 
+    const within = `${windowDays} day${windowDays === 1 ? "" : "s"}`;
     if (expiringSoon.length === 0) {
       return NextResponse.json({
         sent: false,
-        message: "No AMC clients are expiring within the next 3 days.",
+        message: `No AMC ends within the next ${within}.`,
       });
     }
 
@@ -88,14 +91,14 @@ export async function POST(req: Request) {
     const html = `
       <div style="background:#f8fafc;padding:24px;font-family:Arial,sans-serif;color:#1e293b;">
         <div style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;">
-          <div style="background:#0f766e;padding:18px 24px;color:#ffffff;">
+          <div style="background:#17008a;padding:18px 24px;color:#ffffff;">
             <h2 style="margin:0;font-size:18px;font-weight:600;">AMC Renewal Reminder</h2>
-            <p style="margin:4px 0 0;font-size:13px;color:#ccfbf1;">AMC Client Vista • Automated Expiry Notification</p>
+            <p style="margin:4px 0 0;font-size:13px;color:#e5bbf7;">AMC Client Vista • Automated Expiry Notification</p>
           </div>
           <div style="padding:24px;">
             <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#334155;">
               Hello Team,<br/><br/>
-              This is an automated reminder that the Annual Maintenance Contract (AMC) for the following client(s) is scheduled to expire within the next <strong>3 days</strong>. Please initiate the renewal process and share the updated timesheet report with the client.
+              This is an automated reminder that the Annual Maintenance Contract (AMC) for the following client(s) is scheduled to expire within the next <strong>${within}</strong>. Please initiate the renewal process and share the updated timesheet report with the client.
             </p>
             <table style="border-collapse:collapse;width:100%;margin-top:16px;font-size:13px;">
               <thead>
@@ -123,17 +126,17 @@ export async function POST(req: Request) {
     await transporter.sendMail({
       from: gmailUser,
       to: recipient,
-      subject: `AMC Renewal Reminder: ${expiringSoon.length} Client(s) Expiring Within 3 Days`,
+      subject: `AMC Renewal Reminder: ${expiringSoon.length} Client(s) Expiring Within ${within}`,
       html,
     });
 
     return NextResponse.json({
       sent: true,
       expiringSoonCount: expiringSoon.length,
-      message: `Alert email sent to ${recipient} (${expiringSoon.length} expiring within 3 days).`,
+      message: `Alert email sent to ${recipient} (${expiringSoon.length} expiring within ${within}).`,
     });
   } catch (error) {
     console.error("POST /api/alerts/run error:", error);
-    return NextResponse.json({ error: "Failed to send alert email" }, { status: 500 });
+    return NextResponse.json({ error: mailError(error, "Failed to send alert email") }, { status: 500 });
   }
 }

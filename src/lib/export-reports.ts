@@ -29,8 +29,8 @@ export async function exportClientReportPDF(
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
 
-  // Top Branded Header Banner (#0e0057)
-  doc.setFillColor(14, 0, 87);
+  // Top Branded Header Banner (IKF indigo #17008A)
+  doc.setFillColor(23, 0, 138);
   doc.rect(0, 0, pageWidth, 28, "F");
 
   try {
@@ -82,13 +82,13 @@ export async function exportClientReportPDF(
   const periodMins = tasks.reduce((sum, t) => sum + t.durationMins, 0);
   const cards = [
     { label: "Total AMC Hours", value: `${client.totalHours} hrs` },
-    { label: "Consumed (All Time)", value: `${client.usedHours} hrs` },
+    { label: "Used (This AMC Period)", value: `${client.usedHours} hrs` },
     { label: "Pending Hours", value: `${client.remainingHours} hrs` },
   ];
 
   cards.forEach((card, i) => {
     const x = 14 + i * 62;
-    doc.setFillColor(248, 250, 252);
+    doc.setFillColor(240, 239, 249);
     doc.setDrawColor(226, 232, 240);
     doc.roundedRect(x, 34, 58, 18, 2, 2, "FD");
     doc.setFontSize(8);
@@ -131,8 +131,8 @@ export async function exportClientReportPDF(
       2: { cellWidth: 24 },
       3: { cellWidth: 22 },
     },
-    headStyles: { fillColor: [14, 0, 87], textColor: 255, fontStyle: "bold" },
-    alternateRowStyles: { fillColor: [248, 250, 252] },
+    headStyles: { fillColor: [23, 0, 138], textColor: 255, fontStyle: "bold" },
+    alternateRowStyles: { fillColor: [248, 247, 253] },
     didDrawPage: (data) => {
       const pageCount = doc.getNumberOfPages();
       doc.setFontSize(8);
@@ -167,7 +167,7 @@ export function exportClientReportExcel(
       Client: client.name,
       Period: periodLabel,
       "Total AMC Hours": client.totalHours,
-      "Total Consumed Hours": client.usedHours,
+      "Used Hours (This AMC Period)": client.usedHours,
       "Pending Hours": client.remainingHours,
     },
   ]);
@@ -218,4 +218,22 @@ export function exportAllClientsMasterExcel(
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, sheet, "AMC Clients Summary");
   XLSX.writeFile(wb, `AMC_All_Clients_Summary_${new Date().toISOString().slice(0, 10)}.xlsx`);
+}
+
+/** The task log as filtered on screen, one row per task. */
+export function exportTaskListExcel(tasks: (ReportTask & { client: { name: string } })[]) {
+  const sheet = XLSX.utils.json_to_sheet(
+    tasks.map((t) => ({
+      Date: formatDateShort(t.date),
+      Client: t.client?.name || "",
+      Task: t.description,
+      Minutes: t.durationMins,
+      Hours: Number((t.durationMins / 60).toFixed(2)),
+      Type: t.source === "AUTO_MAINTENANCE" ? "Auto maintenance" : t.source === "MANUAL" ? "Added by hand" : "Pasted notes",
+    }))
+  );
+  sheet["!cols"] = [{ wch: 14 }, { wch: 26 }, { wch: 80 }, { wch: 10 }, { wch: 10 }, { wch: 18 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, sheet, "Tasks");
+  XLSX.writeFile(wb, "AMC_Task_Log.xlsx");
 }

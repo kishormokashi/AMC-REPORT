@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServer } from "@/lib/supabase";
+import { isAdminRequest } from "@/lib/auth";
+import { DELETED_AUTO_SOURCE } from "@/lib/app-types";
+import { amcPosition, todayInIndia } from "@/lib/date-utils";
 
 export async function GET() {
   try {
@@ -17,6 +20,8 @@ export async function GET() {
       const { data: batch, error: tErr } = await supabase
         .from("tasks")
         .select("client_id, date, duration_mins")
+        .neq("source", DELETED_AUTO_SOURCE)
+        .order("id")
         .range(from, from + 999);
       if (tErr) throw tErr;
       if (!batch || batch.length === 0) break;
@@ -25,39 +30,31 @@ export async function GET() {
       from += 1000;
     }
 
-    const clientMap = new Map<string, { start: Date | null; end: Date | null }>();
-    for (const c of clients || []) {
-      clientMap.set(c.id, {
-        start: c.amc_start_date ? new Date(c.amc_start_date) : null,
-        end: c.amc_end_date ? new Date(c.amc_end_date) : null,
-      });
+    const periods = new Map<string, { start: string | null; end: string | null }>();
+    for (const c of clients || []) periods.set(c.id, { start: c.amc_start_date, end: c.amc_end_date });
+
+    const minsByClient = new Map<string, { mins: number; afterEndMins: number; count: number }>();
+    for (const t of tasks) {
+      const period = periods.get(t.client_id);
+      const position = amcPosition(t.date, period?.start ?? null, period?.end ?? null);
+      const stats = minsByClient.get(t.client_id) || { mins: 0, afterEndMins: 0, count: 0 };
+      if (position === "during") stats.mins += t.duration_mins || 0;
+      if (position === "after") stats.afterEndMins += t.duration_mins || 0;
+      stats.count += 1;
+      minsByClient.set(t.client_id, stats);
     }
 
-    const minsByClient = new Map<string, { mins: number; count: number }>();
-    for (const t of tasks || []) {
-      const range = clientMap.get(t.client_id);
-      const tDate = t.date ? new Date(t.date) : null;
-      const inPeriod =
-        !range ||
-        !tDate ||
-        ((!range.start || tDate >= range.start) && (!range.end || tDate <= range.end));
-
-      const prev = minsByClient.get(t.client_id) || { mins: 0, count: 0 };
-      minsByClient.set(t.client_id, {
-        mins: prev.mins + (inPeriod ? t.duration_mins || 0 : 0),
-        count: prev.count + 1,
-      });
-    }
-
-    const now = new Date();
+    const isAdmin = await isAdminRequest();
+    const today = todayInIndia();
     const enriched = (clients || []).map((c) => {
-      const stats = minsByClient.get(c.id) || { mins: 0, count: 0 };
+      const stats = minsByClient.get(c.id) || { mins: 0, afterEndMins: 0, count: 0 };
       const usedHours = Number((stats.mins / 60).toFixed(2));
       const totalHours = Number(c.total_hours || 0);
       const remainingHours = Number((totalHours - usedHours).toFixed(2));
 
-      let computedStatus = c.status || "ACTIVE";
-      if (c.amc_end_date && new Date(c.amc_end_date) < now) {
+      // INACTIVE is set by the sync for clients that are no longer in the Google Sheet.
+      let computedStatus = c.status === "INACTIVE" ? "REMOVED" : "ACTIVE";
+      if (computedStatus === "ACTIVE" && amcPosition(today, null, c.amc_end_date) === "after") {
         computedStatus = "EXPIRED";
       }
 
@@ -70,8 +67,11 @@ export async function GET() {
         usedMinutes: stats.mins,
         usedHours,
         remainingHours,
+        afterEndHours: Number((stats.afterEndMins / 60).toFixed(2)),
         status: computedStatus,
-        contactEmail: c.contact_email,
+        // Contact details and internal notes are not for read-only visitors.
+        contactEmail: isAdmin ? c.contact_email : null,
+        notes: isAdmin ? c.notes : null,
         taskCount: stats.count,
       };
     });
@@ -83,36 +83,3 @@ export async function GET() {
   }
 }
 
-export async function POST(req: Request) {
-  try {
-    const supabase = getSupabaseServer();
-    const body = await req.json();
-    const name = String(body.name || "").trim();
-    if (!name) {
-      return NextResponse.json({ error: "Client name is required" }, { status: 400 });
-    }
-
-    const { data, error } = await supabase
-      .from("clients")
-      .upsert(
-        {
-          name,
-          total_hours: Number(body.totalHours || 0),
-          amc_start_date: body.amcStartDate ? new Date(body.amcStartDate).toISOString() : null,
-          amc_end_date: body.amcEndDate ? new Date(body.amcEndDate).toISOString() : null,
-          contact_email: body.contactEmail ? String(body.contactEmail).trim() : null,
-          status: body.status || "ACTIVE",
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "name" }
-      )
-      .select()
-      .single();
-
-    if (error) throw error;
-    return NextResponse.json({ client: data });
-  } catch (error) {
-    console.error("POST /api/clients error:", error);
-    return NextResponse.json({ error: "Failed to save client" }, { status: 500 });
-  }
-}

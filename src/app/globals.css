@@ -1,13 +1,73 @@
 @import "tailwindcss";
 
+/*
+ * IKF brand theme, taken from https://www.ikf.co.in/
+ * Change brand colours here only; components use the token names.
+ */
+@theme {
+  --font-sans: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
+
+  /* Indigo -> purple is the site's signature gradient */
+  --color-brand: #17008a;
+  --color-brand-mid: #5e00aa;
+  --color-brand-end: #8100ba;
+  --color-lavender: #f0eff9;
+  --color-orchid: #e5bbf7;
+  --color-gold: #fcba0a;
+
+  /* Neutrals tinted towards the brand. 400 and darker pass WCAG AA on white. */
+  --color-ink-50: #f8f7fd;
+  --color-ink-100: #f0eff9;
+  --color-ink-200: #e1deef;
+  --color-ink-300: #c4c0d8;
+  --color-ink-400: #6d6a82;
+  --color-ink-500: #5b586f;
+  --color-ink-600: #4b4860;
+  --color-ink-700: #383642;
+  --color-ink-800: #25242a;
+}
+
+@utility bg-brand-gradient {
+  background-image: linear-gradient(90deg, var(--color-brand) 0%, var(--color-brand-end) 100%);
+}
+
+@utility bg-brand-panel {
+  background-image: linear-gradient(200deg, var(--color-brand) 0%, var(--color-brand-mid) 100%);
+}
+
 @layer base {
-  html {
-    font-size: 15px;
-  }
   body {
-    background-color: #f8fafc;
-    color: #1e293b;
-    font-weight: 400;
+    background-color: var(--color-ink-50);
+    color: var(--color-ink-800);
     -webkit-font-smoothing: antialiased;
+  }
+
+  button:not(:disabled),
+  select,
+  [role="option"] {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-end);
+    outline-offset: 2px;
+  }
+
+  .on-brand :focus-visible {
+    outline-color: var(--color-gold);
+  }
+
+  dialog::backdrop {
+    background: rgb(23 0 138 / 0.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

@@ -4,3 +4,4 @@ node_modules/
 *.log
 amc-alert-config.json
 amc-alert-state.json
+.env.development.local

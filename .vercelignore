@@ -1,0 +1,7 @@
+# The old version of the app. The current one is in src/.
+/api
+/server.js
+/app.js
+/index.html
+/styles.css
+/sw.js
