@@ -556,7 +556,7 @@ export default function DashboardPage() {
       {/* Desktop Sidebar (Fixed) */}
       <aside className="hidden h-screen w-64 shrink-0 border-r border-slate-200 bg-white lg:flex lg:flex-col">
         <div className="flex h-16 items-center gap-2.5 border-b border-slate-100 px-5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-700 text-sm font-medium text-white">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0e0057] text-sm font-medium text-white">
             A
           </div>
           <span className="text-base font-medium text-slate-800">AMC Vista</span>
@@ -569,7 +569,7 @@ export default function DashboardPage() {
               onClick={() => setActiveTab(item.id)}
               className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left transition ${
                 activeTab === item.id
-                  ? "bg-teal-50 font-medium text-teal-800"
+                  ? "bg-[#0e0057]/10 font-medium text-[#0e0057]"
                   : "text-slate-600 hover:bg-slate-50"
               }`}
             >
@@ -599,7 +599,7 @@ export default function DashboardPage() {
           <aside className="relative z-10 flex w-64 flex-col bg-white shadow-xl">
             <div className="flex h-16 items-center justify-between border-b border-slate-100 px-5">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-700 text-sm font-medium text-white">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0e0057] text-sm font-medium text-white">
                   A
                 </div>
                 <span className="text-base font-medium text-slate-800">AMC Vista</span>
@@ -621,7 +621,7 @@ export default function DashboardPage() {
                   }}
                   className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left transition ${
                     activeTab === item.id
-                      ? "bg-teal-50 font-medium text-teal-800"
+                      ? "bg-[#0e0057]/10 font-medium text-[#0e0057]"
                       : "text-slate-600 hover:bg-slate-50"
                   }`}
                 >
@@ -678,7 +678,7 @@ export default function DashboardPage() {
             ) : (
               <button
                 onClick={() => setShowLoginModal(true)}
-                className="rounded-lg bg-teal-700 px-3 py-2 text-xs font-medium text-white hover:bg-teal-800 sm:px-4 sm:text-sm"
+                className="rounded-lg bg-[#0e0057] px-3 py-2 text-xs font-medium text-white hover:bg-[#19008c] sm:px-4 sm:text-sm"
               >
                 Admin Login
               </button>
@@ -764,23 +764,23 @@ export default function DashboardPage() {
                     {isAdmin ? (
                       <button
                         onClick={() => setActiveTab("smart-tasks")}
-                        className="flex items-center gap-3 rounded-xl border border-teal-200 bg-teal-50/70 p-4 text-left transition hover:bg-teal-50"
+                        className="flex items-center gap-3 rounded-xl border border-[#0e0057]/25 bg-[#0e0057]/5 p-4 text-left transition hover:bg-[#0e0057]/10"
                       >
-                        <Sparkles className="h-5 w-5 text-teal-700" />
+                        <Sparkles className="h-5 w-5 text-[#0e0057]" />
                         <div>
-                          <div className="font-medium text-teal-900">Paste Today&apos;s Tasks</div>
-                          <div className="text-xs text-teal-700">Auto-detect client &amp; 45m time</div>
+                          <div className="font-medium text-[#0e0057]">Paste Today&apos;s Tasks</div>
+                          <div className="text-xs text-[#0e0057]">Auto-detect client &amp; 45m time</div>
                         </div>
                       </button>
                     ) : (
                       <button
                         onClick={() => setActiveTab("task-log")}
-                        className="flex items-center gap-3 rounded-xl border border-teal-200 bg-teal-50/70 p-4 text-left transition hover:bg-teal-50"
+                        className="flex items-center gap-3 rounded-xl border border-[#0e0057]/25 bg-[#0e0057]/5 p-4 text-left transition hover:bg-[#0e0057]/10"
                       >
-                        <Clock className="h-5 w-5 text-teal-700" />
+                        <Clock className="h-5 w-5 text-[#0e0057]" />
                         <div>
-                          <div className="font-medium text-teal-900">Recent Task Log</div>
-                          <div className="text-xs text-teal-700">View date-wise client work</div>
+                          <div className="font-medium text-[#0e0057]">Recent Task Log</div>
+                          <div className="text-xs text-[#0e0057]">View date-wise client work</div>
                         </div>
                       </button>
                     )}
@@ -825,7 +825,7 @@ export default function DashboardPage() {
                       <button
                         onClick={handleRunMaintenance}
                         disabled={runningMaint}
-                        className="mt-4 w-full rounded-lg border border-teal-200 bg-teal-50 py-2 text-xs font-medium text-teal-800 transition hover:bg-teal-100 disabled:opacity-50"
+                        className="mt-4 w-full rounded-lg border border-[#0e0057]/25 bg-[#0e0057]/10 py-2 text-xs font-medium text-[#0e0057] transition hover:bg-teal-100 disabled:opacity-50"
                       >
                         {runningMaint ? "Running..." : "Run Monthly Maintenance Now"}
                       </button>
@@ -840,7 +840,7 @@ export default function DashboardPage() {
                             value={alertRecipients}
                             onChange={(e) => setAlertRecipients(e.target.value)}
                             placeholder="amc@ikf.co.in, manager@ikf.co.in"
-                            className="min-w-0 flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs focus:border-teal-600 focus:outline-none"
+                            className="min-w-0 flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs focus:border-[#0e0057] focus:outline-none"
                           />
                           <button
                             onClick={handleSaveAlertRecipients}
@@ -887,7 +887,7 @@ export default function DashboardPage() {
                             <div className="flex items-center justify-between text-xs">
                               <button
                                 onClick={() => handleOpenClientTasks(c)}
-                                className="font-medium text-slate-700 hover:text-teal-700 hover:underline"
+                                className="font-medium text-slate-700 hover:text-[#0e0057] hover:underline"
                               >
                                 {c.name}
                               </button>
@@ -898,7 +898,7 @@ export default function DashboardPage() {
                             <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
                               <div
                                 className={`h-full rounded-full ${
-                                  pct >= 90 ? "bg-amber-500" : "bg-teal-600"
+                                  pct >= 90 ? "bg-amber-500" : "bg-[#0e0057]"
                                 }`}
                                 style={{ width: `${pct}%` }}
                               />
@@ -943,7 +943,7 @@ export default function DashboardPage() {
                             </span>
                             <div className="flex h-28 w-full max-w-[36px] items-end rounded-md bg-slate-50">
                               <div
-                                className="w-full rounded-md bg-teal-600 transition-all"
+                                className="w-full rounded-md bg-[#0e0057] transition-all"
                                 style={{ height: `${Math.max(barPct, dayHrs > 0 ? 8 : 0)}%` }}
                                 title={`${iso}: ${dayHrs} hrs`}
                               />
@@ -1006,7 +1006,7 @@ export default function DashboardPage() {
                   window.localStorage.setItem("amc.dailyNotesDraft", e.target.value);
                 }}
                 placeholder={`Paste your Google Doc notes here...\n\nExample:\n03/12/2026\n- ador: Contact form bug fix (30 min)\n- advik: Homepage banner update`}
-                className="w-full rounded-lg border border-slate-200 bg-slate-50/50 p-3 text-sm text-slate-700 placeholder:text-slate-400 focus:border-teal-600 focus:bg-white focus:outline-none"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50/50 p-3 text-sm text-slate-700 placeholder:text-slate-400 focus:border-[#0e0057] focus:bg-white focus:outline-none"
               />
 
               {parsedPreview.length > 0 && (
@@ -1112,7 +1112,7 @@ export default function DashboardPage() {
                     <button
                       onClick={handleSaveParsedTasks}
                       disabled={savingTasks}
-                      className="rounded-lg bg-teal-700 px-4 py-2 text-xs font-medium text-white transition hover:bg-teal-800 disabled:opacity-50"
+                      className="rounded-lg bg-[#0e0057] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#19008c] disabled:opacity-50"
                     >
                       {savingTasks ? "Saving..." : `Save ${parsedPreview.filter((p) => p.clientId).length} Task(s)`}
                     </button>
@@ -1141,13 +1141,13 @@ export default function DashboardPage() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search client..."
-                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs focus:border-teal-600 focus:outline-none"
+                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs focus:border-[#0e0057] focus:outline-none"
                 />
 
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value as ClientStatusFilter)}
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-teal-600 focus:outline-none"
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-[#0e0057] focus:outline-none"
                 >
                   <option value="ALL">All Status</option>
                   <option value="ACTIVE">Active</option>
@@ -1158,7 +1158,7 @@ export default function DashboardPage() {
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as ClientSortBy)}
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-teal-600 focus:outline-none"
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-[#0e0057] focus:outline-none"
                 >
                   <option value="name">Sort: Name</option>
                   <option value="used">Sort: Most Used</option>
@@ -1172,7 +1172,7 @@ export default function DashboardPage() {
                       onClick={() => setReportPeriod(p)}
                       className={`rounded-md px-2.5 py-1 capitalize transition ${
                         reportPeriod === p
-                          ? "bg-white text-teal-800 shadow-xs"
+                          ? "bg-white text-[#0e0057] shadow-xs"
                           : "text-slate-600 hover:text-slate-800"
                       }`}
                     >
@@ -1253,7 +1253,7 @@ export default function DashboardPage() {
                           <td className="py-3.5 pr-4">
                             <button
                               onClick={() => handleOpenClientTasks(c)}
-                              className="text-left font-medium text-teal-700 hover:underline"
+                              className="text-left font-medium text-[#0e0057] hover:underline"
                             >
                               {c.name}
                             </button>
@@ -1276,7 +1276,7 @@ export default function DashboardPage() {
                               <div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-100">
                                 <div
                                   className={`h-full rounded-full ${
-                                    pct >= 90 ? "bg-amber-500" : "bg-teal-600"
+                                    pct >= 90 ? "bg-amber-500" : "bg-[#0e0057]"
                                   }`}
                                   style={{ width: `${pct}%` }}
                                 />
@@ -1304,7 +1304,7 @@ export default function DashboardPage() {
                             <div className="inline-flex items-center gap-1.5">
                               <button
                                 onClick={() => handleOpenClientTasks(c)}
-                                className="rounded border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-medium text-teal-800 hover:bg-teal-100"
+                                className="rounded border border-[#0e0057]/25 bg-[#0e0057]/10 px-2.5 py-1 text-xs font-medium text-[#0e0057] hover:bg-teal-100"
                               >
                                 View Tasks
                               </button>
@@ -1359,7 +1359,7 @@ export default function DashboardPage() {
                   Recent Daily Tasks
                 </h2>
                 {taskDateFilter && (
-                  <p className="text-xs text-teal-700">
+                  <p className="text-xs text-[#0e0057]">
                     Showing {tasks.length} task(s) on {formatDateShort(taskDateFilter)} • Total:{" "}
                     {formatMinutesToHours(tasks.reduce((s, t) => s + t.durationMins, 0))} hrs
                   </p>
@@ -1396,7 +1396,7 @@ export default function DashboardPage() {
                     setTaskDateFilter(val);
                     loadData(taskLimit, val);
                   }}
-                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
+                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm focus:border-[#0e0057] focus:outline-none"
                 />
                 {taskDateFilter && (
                   <button
@@ -1414,7 +1414,7 @@ export default function DashboardPage() {
                   value={taskSearch}
                   onChange={(e) => setTaskSearch(e.target.value)}
                   placeholder="Search by client or task..."
-                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm focus:border-teal-600 focus:outline-none sm:w-64"
+                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm focus:border-[#0e0057] focus:outline-none sm:w-64"
                 />
               </div>
             </div>
@@ -1458,7 +1458,7 @@ export default function DashboardPage() {
                   >
                     <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                       <span className="inline-flex items-center gap-2 text-base font-medium text-slate-800">
-                        <Calendar className="h-4 w-4 text-teal-700" />
+                        <Calendar className="h-4 w-4 text-[#0e0057]" />
                         {dateLabel}
                       </span>
                       <span className="text-xs text-slate-500">
@@ -1472,7 +1472,7 @@ export default function DashboardPage() {
                         <div key={clientId}>
                           <div className="mb-2.5 flex items-center justify-between">
                             <span className="inline-flex items-center gap-2 text-sm font-medium text-slate-800">
-                              <span className="h-2 w-2 rounded-full bg-teal-600" />
+                              <span className="h-2 w-2 rounded-full bg-[#0e0057]" />
                               {group.clientName}
                             </span>
                             <span className="text-xs text-slate-400">
@@ -1517,7 +1517,7 @@ export default function DashboardPage() {
                                     <>
                                       <button
                                         onClick={() => handleOpenEditTask(t)}
-                                        className="rounded p-1 text-slate-400 hover:bg-white hover:text-teal-700"
+                                        className="rounded p-1 text-slate-400 hover:bg-white hover:text-[#0e0057]"
                                         title="Edit task"
                                       >
                                         <Edit3 className="h-3.5 w-3.5" />
@@ -1616,7 +1616,7 @@ export default function DashboardPage() {
                       const data = await res.json();
                       showToast(res.ok ? "ok" : "err", data.message || data.error || "Done");
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-medium text-teal-800 hover:bg-teal-100"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#0e0057]/25 bg-[#0e0057]/10 px-3 py-1.5 text-xs font-medium text-[#0e0057] hover:bg-teal-100"
                   >
                     Email Report
                   </button>
@@ -1638,7 +1638,7 @@ export default function DashboardPage() {
                     value={clientModalSearch}
                     onChange={(e) => setClientModalSearch(e.target.value)}
                     placeholder="Search tasks in history..."
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-[#0e0057] focus:outline-none"
                   />
                 </div>
               )}
@@ -1709,7 +1709,7 @@ export default function DashboardPage() {
                                 <>
                                   <button
                                     onClick={() => handleOpenEditTask(t)}
-                                    className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-teal-700"
+                                    className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-[#0e0057]"
                                     title="Edit task"
                                   >
                                     <Edit3 className="h-4 w-4" />
@@ -1749,7 +1749,7 @@ export default function DashboardPage() {
                     required
                     value={editDate}
                     onChange={(e) => setEditDate(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-[#0e0057] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -1760,7 +1760,7 @@ export default function DashboardPage() {
                     required
                     value={editMins}
                     onChange={(e) => setEditMins(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-[#0e0057] focus:outline-none"
                   />
                 </div>
               </div>
@@ -1771,7 +1771,7 @@ export default function DashboardPage() {
                   required
                   value={editDesc}
                   onChange={(e) => setEditDesc(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 p-3 text-sm focus:border-teal-600 focus:outline-none"
+                  className="w-full rounded-lg border border-slate-200 p-3 text-sm focus:border-[#0e0057] focus:outline-none"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
@@ -1785,7 +1785,7 @@ export default function DashboardPage() {
                 <button
                   type="submit"
                   disabled={savingEdit}
-                  className="rounded-lg bg-teal-700 px-4 py-2 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-50"
+                  className="rounded-lg bg-[#0e0057] px-4 py-2 text-xs font-medium text-white hover:bg-[#19008c] disabled:opacity-50"
                 >
                   {savingEdit ? "Saving..." : "Save Changes"}
                 </button>
@@ -1830,7 +1830,7 @@ export default function DashboardPage() {
                             setShowAlertsModal(false);
                             handleOpenClientTasks(c);
                           }}
-                          className="font-medium text-teal-700 hover:underline"
+                          className="font-medium text-[#0e0057] hover:underline"
                         >
                           {c.name}
                         </button>
@@ -1878,7 +1878,7 @@ export default function DashboardPage() {
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
                   placeholder="amc@ikf.co.in"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-[#0e0057] focus:outline-none"
                 />
               </div>
               <div>
@@ -1889,7 +1889,7 @@ export default function DashboardPage() {
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-[#0e0057] focus:outline-none"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
@@ -1903,7 +1903,7 @@ export default function DashboardPage() {
                 <button
                   type="submit"
                   disabled={loggingIn}
-                  className="rounded-lg bg-teal-700 px-4 py-2 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-50"
+                  className="rounded-lg bg-[#0e0057] px-4 py-2 text-xs font-medium text-white hover:bg-[#19008c] disabled:opacity-50"
                 >
                   {loggingIn ? "Signing in..." : "Login"}
                 </button>
